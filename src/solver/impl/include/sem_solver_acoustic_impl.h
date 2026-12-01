@@ -208,6 +208,44 @@ INT_TYPE quantise(FLOAT_TYPE value, FLOAT_TYPE min, FLOAT_TYPE max){
     return (value - min) * ((1 << (sizeof(INT_TYPE)*8)) - 1) / (max - min);
 }
 
+struct RleStats {
+    std::size_t bytes_written = 0;
+    std::size_t bytes_without_rle = 0;
+};
+
+template <typename T, typename Getter>
+RleStats writeRle(std::ostream &file, int numberOfNodes, Getter &&getValue) {
+    RleStats stats;
+    stats.bytes_without_rle = sizeof(T) * numberOfNodes;
+
+    T lastValue{};
+    std::int32_t count = 0;
+
+    auto flush = [&] {
+        file.write(reinterpret_cast<const char *>(&lastValue), sizeof(lastValue));
+        file.write(reinterpret_cast<const char *>(&count), sizeof(count));
+        stats.bytes_written += sizeof(lastValue) + sizeof(count);
+    };
+
+    for (int node = 0; node < numberOfNodes; ++node){
+        const T value = getValue(node);
+        if (count == 0){
+            lastValue = value;
+            count = 1;
+        } else if (value == lastValue) {
+            count++;
+        } else {
+            flush();
+            lastValue = value;
+            count = 1;
+        }
+    }
+
+    if (count > 0) flush();
+
+    return stats;
+}
+
 template <int ORDER, typename INTEGRAL_TYPE, typename MESH_TYPE,
           bool IS_MODEL_ON_NODES>
 void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
@@ -216,6 +254,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                  const ARRAY_REAL_VIEW &fieldGlobal,
                  bool saveBinary,
                  int quantisationLevel,
+                 bool rle,
                  const bool parallelMinMax,
                  std::ofstream &file)
 {
@@ -238,7 +277,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
         const unsigned int numberOfNodes = m_mesh.getNumberOfNodes();
 
         // The binary file is in 3 parts
-        // - A header containing some info on data sizes, quantisation level, and the number of nodes
+        // - A header containing some info on data sizes, quantisation level, if rle is enabled, and the number of nodes
         // - The correspondance between node index and coordinates
         // - The measured pressures for each node at each iteration
 
@@ -251,10 +290,12 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
             if (quantisationLevel != 0){
                 pressure_data_size = quantisationLevel / 8;
             }
+            char rle_enabled = rle;
 
             file.write(reinterpret_cast<const char*>(&coord_data_size), sizeof(coord_data_size));
             file.write(reinterpret_cast<const char*>(&pressure_data_size), sizeof(pressure_data_size));
             file.write(reinterpret_cast<const char *>(&quantisationLevelChar), sizeof(quantisationLevelChar));
+            file.write(reinterpret_cast<const char *>(&rle_enabled), sizeof(rle_enabled));
             file.write(reinterpret_cast<const char *>(&numberOfNodes), sizeof(numberOfNodes));
 
 
@@ -269,20 +310,47 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
             }
         }
 
-        // Each iteration has the form <pressure_min><pressure_max><indexTimeStep><pressureNode1><pressureNode2>...
         file.write(reinterpret_cast<const char *>(&pressure_min), sizeof(pressure_min));
         file.write(reinterpret_cast<const char *>(&pressure_max), sizeof(pressure_max));
         file.write(reinterpret_cast<const char *>(&indexTimeStep), sizeof(indexTimeStep));
-        for (int node = 0; node < numberOfNodes; ++node) {
-            const auto pressure = fieldGlobal(node, i1);
-            if (quantisationLevel == 0){
-                file.write(reinterpret_cast<const char *>(&pressure), sizeof(pressure));
-            } else  if (quantisationLevel == 8) {
-                const unsigned char pressure_quantised = quantise<unsigned char, const float>(pressure, pressure_min, pressure_max);
-                file.write(reinterpret_cast<const char *>(&pressure_quantised), sizeof(pressure_quantised));
-            } else if (quantisationLevel == 16) {
-                const unsigned short int pressure_quantised = quantise<unsigned short int, const float>(pressure, pressure_min, pressure_max);
-                file.write(reinterpret_cast<const char *>(&pressure_quantised), sizeof(pressure_quantised));
+        if (rle){
+            RleStats stats;
+
+            // Each iteration has the form <pressure_min><pressure_max><indexTimeStep><pressureValue1><pressureCount1><pressureValue2><pressureCount2>...
+            switch (quantisationLevel) {
+                case 0:
+                    stats = writeRle<float>(file, numberOfNodes, [&](int node) {
+                            return fieldGlobal(node, i1);
+                            });
+                    break;
+                case 8:
+                    stats = writeRle<unsigned char>(file, numberOfNodes, [&](int node){
+                            return quantise<unsigned char, const float>(fieldGlobal(node, i1), pressure_min, pressure_max);
+                            });
+                    break;
+                case 16:
+                    stats = writeRle<unsigned short>(file, numberOfNodes, [&](int node){
+                            return quantise<unsigned short, const float>(fieldGlobal(node, i1), pressure_min, pressure_max);
+                            });
+                    break;
+            }
+
+            std::cout << "Bytes written: " << stats.bytes_written << std::endl;
+            std::cout << "Bytes written without rle: " << stats.bytes_without_rle<< std::endl;
+            std::cout << "RLE Compression ratio: " << (float)stats.bytes_written/ stats.bytes_without_rle << std::endl;
+        } else {
+            // Each iteration has the form <pressure_min><pressure_max><indexTimeStep><pressureNode1><pressureNode2>...
+            for (int node = 0; node < numberOfNodes; ++node) {
+                const auto pressure = fieldGlobal(node, i1);
+                if (quantisationLevel == 0){
+                    file.write(reinterpret_cast<const char *>(&pressure), sizeof(pressure));
+                } else  if (quantisationLevel == 8) {
+                    const unsigned char pressure_quantised = quantise<unsigned char, const float>(pressure, pressure_min, pressure_max);
+                    file.write(reinterpret_cast<const char *>(&pressure_quantised), sizeof(pressure_quantised));
+                } else if (quantisationLevel == 16) {
+                    const unsigned short int pressure_quantised = quantise<unsigned short int, const float>(pressure, pressure_min, pressure_max);
+                    file.write(reinterpret_cast<const char *>(&pressure_quantised), sizeof(pressure_quantised));
+                }
             }
         }
     }

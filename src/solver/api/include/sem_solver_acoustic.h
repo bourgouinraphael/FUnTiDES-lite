@@ -141,6 +141,7 @@ class SEMsolverAcoustic : public SEMSolverBase
                     const ARRAY_REAL_VIEW &fieldGlobal,
                     bool saveBinary,
                     int quantisationLevel,
+                    bool rle,
                     const bool parallelMinMax,
                     std::ofstream &file);
   

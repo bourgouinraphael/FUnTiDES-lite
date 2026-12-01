@@ -106,6 +106,7 @@ class SEMproxy
   std::ofstream snap_file_;
   bool snapshot_save_binary_;
   int snapshot_quantisation_level_;
+  bool snapshot_rle_;
   
   // sismo
   interval_option sismos_opt;
