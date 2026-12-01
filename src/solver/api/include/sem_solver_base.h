@@ -84,6 +84,7 @@ class SEMSolverBase : public SolverBase
                             const ARRAY_REAL_VIEW &field,
                             bool saveBinary,
                             int quantisationLevel,
+                            bool rle,
                             const bool parallelMinMax,
                             std::ofstream &file) = 0;
 
