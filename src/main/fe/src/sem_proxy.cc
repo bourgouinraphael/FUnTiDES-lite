@@ -59,7 +59,7 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   bool isElastic = isElastic_;
 
   snapshots_opt = {opt.saveSnapshot, opt.snapshotInterval};
-  snap_folder_ = opt.snapshotFolder;
+  snap_path_ = opt.snapshotPath;
   snapshot_save_binary_ = opt.snapshotSaveBinary;
   snapshot_quantisation_level_ = opt.snapshotQuantisationLevel;
   snapshot_rle_ = opt.snapshotRLE;
@@ -171,19 +171,19 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
 
   if (snapshots_opt.is_used) {
     std::ostringstream filename;
-    filename << snap_folder_ << "/snapshots.csv";
-    snap_folder_ = filename.str();
+    filename << snap_path_ ;
+    snap_path_= filename.str();
 
     if (snapshot_save_binary_){
-        snap_file_.open(snap_folder_, std::ios::binary);
+        snap_file_.open(snap_path_, std::ios::binary);
     } else {
-        snap_file_.open(snap_folder_);
+        snap_file_.open(snap_path_);
     }
     if (!snap_file_.is_open())
-      throw std::runtime_error("Unable to open snapshot file: " + snap_folder_);
+      throw std::runtime_error("Unable to open snapshot file: " + snap_path_);
 
     std::cout << "Snapshots are generated each " << snapshots_opt.interval << "frame(s)" << std::endl;
-    std::cout << "Snapshots are saved in \"" << snap_folder_ << "\"" << std::endl;
+    std::cout << "Snapshots are saved in \"" << snap_path_ << "\"" << std::endl;
   }
   
   std::cout << "Sismos are " << (sismos_opt.is_used ? "enabled" : "disabled") << std::endl;
