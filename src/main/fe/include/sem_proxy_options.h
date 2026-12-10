@@ -29,7 +29,7 @@ class SemProxyOptions
 
   bool saveSnapshot = false;
   int snapshotInterval = 1;
-  std::string snapshotPath = ".";
+  std::string snapshotPath = "./snapshot";
   bool snapshotSaveBinary = false;
   int snapshotQuantisationLevel = 0;
   bool snapshotRLE = false;
