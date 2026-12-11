@@ -139,6 +139,10 @@ class SEMsolverAcoustic : public SEMSolverBase
 
   void saveSnapshot(const int &indexTimeStep, int &i1, 
                     const ARRAY_REAL_VIEW &fieldGlobal,
+                    bool saveBinary,
+                    int quantisationLevel,
+                    bool rle,
+                    const bool parallelMinMax,
                     std::ofstream &file);
   
   virtual float computeMin(int &i1,
