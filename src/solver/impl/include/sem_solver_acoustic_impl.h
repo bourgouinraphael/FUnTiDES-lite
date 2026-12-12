@@ -371,21 +371,71 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                bool rle,
                std::ofstream &file)
 {
-    if (indexTimeStep == 0){
-        file << "iteration,node_id,x,y,z,pressure" << std::endl;
-    }
+    if (!saveBinary){
+        if (indexTimeStep == 0){
+            file << "iteration,node_id,x,y,z,pressure" << std::endl;
+        }
 
-    for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
-        // If the nodeidx doesn't correspond to any nodeIdx, ignore it
-        int nodeIdx = sismosNodeIdx[posIdx];
-        if (nodeIdx == -1) continue;
+        for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+            // If the nodeidx doesn't correspond to any nodeIdx, ignore it
+            int nodeIdx = sismosNodeIdx[posIdx];
+            if (nodeIdx == -1) continue;
 
-        const auto& sismoPos = sismosPositions[posIdx];
+            const auto& sismoPos = sismosPositions[posIdx];
 
-        auto pressure = fieldGlobal(nodeIdx, i1);
+            auto pressure = fieldGlobal(nodeIdx, i1);
 
-        file << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ',' 
-          << sismoPos[1] << ',' << sismoPos[2] << ',' << pressure << std::endl;
+            file << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ',' 
+                << sismoPos[1] << ',' << sismoPos[2] << ',' << pressure << std::endl;
+        }
+    } else {
+        // The file is divided in 3 parts
+        // - A header container some information
+        // - The list of positions associated to sismos
+        // - The pressures
+
+        if (indexTimeStep == 0){
+            // To not count invalid sismos
+            int numberOfSismos = 0;
+            for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+                int nodeIdx = sismosNodeIdx[posIdx];
+                if (nodeIdx != -1) numberOfSismos++;
+            }
+
+            // The header: the coordinate data size, pressure size, if rle is enabled and the number of sismos
+            char coord_data_size = sizeof(m_mesh.nodeCoord(0, 0));
+            char pressure_data_size = sizeof(fieldGlobal(0, i1));
+            char rle_enabled = rle;
+
+            file.write(reinterpret_cast<const char*>(&coord_data_size), sizeof(coord_data_size));
+            file.write(reinterpret_cast<const char*>(&pressure_data_size), sizeof(pressure_data_size));
+            file.write(reinterpret_cast<const char*>(&rle_enabled), sizeof(rle_enabled));
+            file.write(reinterpret_cast<const char*>(&numberOfSismos), sizeof(numberOfSismos));
+
+            // Coordinates of the sismos (<sismos1x><sismos1y><sismos1z><sismos2x>...)
+            for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+                int nodeIdx = sismosNodeIdx[posIdx];
+                if (nodeIdx == -1) continue;
+
+                const auto &sismoPos = sismosPositions[posIdx];
+
+                file.write(reinterpret_cast<const char*>(&sismoPos[0]), sizeof(sismoPos[0]));
+                file.write(reinterpret_cast<const char*>(&sismoPos[1]), sizeof(sismoPos[1]));
+                file.write(reinterpret_cast<const char*>(&sismoPos[2]), sizeof(sismoPos[2]));
+            }
+        }
+        
+        // Each iteration has the form <indexTimeStep><pressureSismo1><pressureSismo2>...
+        file.write(reinterpret_cast<const char *>(&indexTimeStep), sizeof(indexTimeStep));
+        for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+            int nodeIdx = sismosNodeIdx[posIdx];
+            if (nodeIdx == -1) continue;
+
+            const auto &sismoPos = sismosPositions[posIdx];
+            const auto pressure = fieldGlobal(nodeIdx, i1);
+
+            file.write(reinterpret_cast<const char*>(&pressure), sizeof(pressure));
+        }
     }
 
 }

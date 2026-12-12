@@ -211,6 +211,8 @@ void SEMproxy::run()
 
   std::chrono::steady_clock::duration snapshot_save_time{};
 
+  std::chrono::steady_clock::duration sismos_save_time{};
+
   float min;
   std::chrono::steady_clock::duration min_computation_time{};
 
@@ -272,8 +274,13 @@ void SEMproxy::run()
         snapshot_save_time += (t1 - t0);
     }
 
-    if (sismos_opt.test(indexTimeSample))
+    if (sismos_opt.test(indexTimeSample)){
+        auto t0 = std::chrono::steady_clock::now();
         m_solver->saveSismos(indexTimeSample, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, sismos_file_);
+        auto t1 = std::chrono::steady_clock::now();
+        sismos_save_time += (t1 - t0);
+    }
+
 
     std::shuffle(operationOrder.begin(), operationOrder.end(), rng);
     for (int op : operationOrder) {
@@ -338,8 +345,11 @@ void SEMproxy::run()
     std::cout << "Snapshot save time: " << std::chrono::duration_cast<std::chrono::milliseconds>(snapshot_save_time).count() << "ms" << std::endl;
   }
 
-  if (sismos_opt.is_used)
-    sismos_file_.close();
+  if (sismos_opt.is_used){
+      sismos_file_.close();
+      std::cout << "------------------------------------------------\n" << std::endl;
+      std::cout << "Sismos save time: " << std::chrono::duration_cast<std::chrono::milliseconds>(sismos_save_time).count() << "ms" << std::endl;
+  }
 
   if (min_opt.is_used || max_opt.is_used || mean_opt.is_used || variance_opt.is_used) {
     std::cout << "------------------------------------------------\n" << std::endl;
