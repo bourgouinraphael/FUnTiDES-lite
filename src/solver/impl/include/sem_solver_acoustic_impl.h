@@ -359,6 +359,37 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
         throw std::runtime_error("Error writing snapshot file");
 }
 
+// saves the sismos data in a csv file with "," as separator
+// columns: x,y,z,pressure
+template <int ORDER, typename INTEGRAL_TYPE, typename MESH_TYPE, bool IS_MODEL_ON_NODES>
+void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
+    saveSismos(const int &indexTimeStep, int &i1,
+               const ARRAY_REAL_VIEW &fieldGlobal,
+               std::vector<std::array<float, 3>> sismosPositions,
+               std::vector<int> sismosNodeIdx,
+               bool saveBinary,
+               bool rle,
+               std::ofstream &file)
+{
+    if (indexTimeStep == 0){
+        file << "iteration,node_id,x,y,z,pressure" << std::endl;
+    }
+
+    for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+        // If the nodeidx doesn't correspond to any nodeIdx, ignore it
+        int nodeIdx = sismosNodeIdx[posIdx];
+        if (nodeIdx == -1) continue;
+
+        const auto& sismoPos = sismosPositions[posIdx];
+
+        auto pressure = fieldGlobal(nodeIdx, i1);
+
+        file << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ',' 
+          << sismoPos[1] << ',' << sismoPos[2] << ',' << pressure << std::endl;
+    }
+
+}
+
 template <int ORDER, typename INTEGRAL_TYPE, typename MESH_TYPE, bool IS_MODEL_ON_NODES>
 float SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
     computeMin(int &i1, const ARRAY_REAL_VIEW &fieldGlobal, const bool &parallel)

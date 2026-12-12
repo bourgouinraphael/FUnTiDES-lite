@@ -68,6 +68,8 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   sismos_positions_path_ = opt.sismosPosPath;
   sismos_output_folder_ = opt.sismosOutputFolder;
   sismos_time_interval_ = opt.sismosInterval;
+  sismos_save_binary_ = opt.sismosSaveBinary;
+  sismos_rle_ = opt.sismosRLE;
 
   is_histogram_ = opt.saveHistogram;
   histogram_interval_ = opt.histogramInterval;
@@ -271,7 +273,7 @@ void SEMproxy::run()
     }
 
     if (sismos_opt.test(indexTimeSample))
-      save_sismos(indexTimeSample);
+        m_solver->saveSismos(indexTimeSample, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, sismos_file_);
 
     std::shuffle(operationOrder.begin(), operationOrder.end(), rng);
     for (int op : operationOrder) {
@@ -459,28 +461,6 @@ void SEMproxy::init_sismos()
   sismos_file_.open(sismos_output_folder_);
   if (!sismos_file_)
     throw std::runtime_error("Unable to open sismos save file: " + sismos_output_folder_);
-}
-
-// saves the sismos data in a csv file with "," as separator
-// columns: x,y,z,pressure
-void SEMproxy::save_sismos(const int &indexTimeStep)
-{
-  if (indexTimeStep == 0)
-    sismos_file_ << "iteration,node_id,x,y,z,pressure" << std::endl;
-
-  for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++) {
-      // If the nodeidx doesn't correspond to any nodeIdx, ignore it
-      int nodeIdx = sismosNodeIdx[posIdx];
-      if (nodeIdx == -1) {
-          continue;
-      }
-
-      const auto& sismoPos = sismosPositions[posIdx];
-
-      auto pressure = pnGlobal(nodeIdx, i1);
-      sismos_file_ << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ',' 
-          << sismoPos[1] << ',' << sismoPos[2] << ',' << pressure << std::endl;
-  }
 }
 
 void SEMproxy::init_histogram()

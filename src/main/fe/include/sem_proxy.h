@@ -114,6 +114,8 @@ class SEMproxy
   std::string sismos_output_folder_;
   std::ofstream sismos_file_;
   int sismos_time_interval_;
+  bool sismos_save_binary_;
+  bool sismos_rle_;
 
   // histogram
   bool is_histogram_;

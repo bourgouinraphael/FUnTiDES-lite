@@ -38,6 +38,8 @@ class SemProxyOptions
   int sismosInterval = 1;
   std::string sismosOutputFolder = ".";
   std::string sismosPosPath = "sismos_coords.csv";
+  bool sismosSaveBinary = false;
+  bool sismosRLE = false;
   
   bool saveHistogram = false;
   double histogramInterval = 0.2;
@@ -98,6 +100,9 @@ class SemProxyOptions
         ("sismos-save-interval", "Specify the sismos save frames interval", cxxopts::value<int>(o.sismosInterval))
         ("sismos-save-folder", "Specify the folder in which the sismos positions will be saved", cxxopts::value<std::string>(o.sismosOutputFolder))
         ("sismos-pos-file", "Specify the file storing the sismos positions", cxxopts::value<std::string>(o.sismosPosPath))
+        ("sismos-save-binary", "Enable binary storage of sismos data", cxxopts::value<bool>(o.sismosSaveBinary))
+        ("sismos-rle", "Enable rle on binary storage of sismos data", cxxopts::value<bool>(o.sismosRLE))
+
         ("save-histogram", "Save an histogram-like data structure for pressure values", cxxopts::value<bool>(o.saveHistogram))
         ("histogram-interval", "Specify the size of the pressure intervals", cxxopts::value<double>(o.histogramInterval))
         ("histogram-file", "The name of the file in which the histogram is saved", cxxopts::value<std::string>(o.histogramFile))
