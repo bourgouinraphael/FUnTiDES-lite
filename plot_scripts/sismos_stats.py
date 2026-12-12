@@ -12,7 +12,7 @@ parser = argparse.ArgumentParser(
         )
 
 parser.add_argument("-s", "--sem_options", type=str, default="")
-parser.add_argument("-f", "--sismos_folder", type=str, default="./sismos")
+parser.add_argument("-f", "--sismos_file", type=str, default="./sismos.csv")
 parser.add_argument("-p", "--sismos_pos_file", type=str, default="./sismos_coords.csv")
 parser.add_argument("-i", "--sismos_interval", type=int, default=1)
 parser.add_argument("--run", action=argparse.BooleanOptionalAction)
@@ -31,7 +31,7 @@ if args.run:
 
 measurements = {}
 
-df = pd.read_csv(args.sismos_folder + "/sismos.csv")
+df = pd.read_csv(args.sismos_file)
 for i, row in df.iterrows():
     name = f"({float(row['x'])},{float(row['y'])},{float(row['z'])})"
     if measurements.get(name, None) is None:

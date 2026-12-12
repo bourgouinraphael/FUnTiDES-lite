@@ -66,7 +66,7 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
 
   sismos_opt = {opt.saveSismos, opt.sismosInterval};
   sismos_positions_path_ = opt.sismosPosPath;
-  sismos_output_folder_ = opt.sismosOutputFolder;
+  sismos_output_file_ = opt.sismosOutputFile;
   sismos_time_interval_ = opt.sismosInterval;
   sismos_save_binary_ = opt.sismosSaveBinary;
   sismos_rle_ = opt.sismosRLE;
@@ -192,8 +192,8 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   if (sismos_opt.is_used) {
     init_sismos();
     std::cout << "Loaded " << sismosPositions.size() << " sismos positions from \"" << sismos_positions_path_ << "\"" << std::endl;
-    std::cout << "Sismos are generated each " << sismos_opt.interval << "frame(s)" << std::endl;
-    std::cout << "Sismos are saved in \"" << sismos_output_folder_ << "\"" << std::endl;
+    std::cout << "Sismos are generated each " << sismos_opt.interval << " frame(s)" << std::endl;
+    std::cout << "Sismos are saved in \"" << sismos_output_file_ << "\"" << std::endl;
   }
   if (is_histogram_) {
     std::cout << "Histogram is saved" << std::endl;
@@ -454,13 +454,9 @@ void SEMproxy::init_sismos()
     }
   }
 
-  std::ostringstream output_filename;
-  output_filename << sismos_output_folder_ << "/sismos.csv";
-  sismos_output_folder_ = output_filename.str();
-  
-  sismos_file_.open(sismos_output_folder_);
+  sismos_file_.open(sismos_output_file_);
   if (!sismos_file_)
-    throw std::runtime_error("Unable to open sismos save file: " + sismos_output_folder_);
+    throw std::runtime_error("Unable to open sismos save file: " + sismos_output_file_);
 }
 
 void SEMproxy::init_histogram()

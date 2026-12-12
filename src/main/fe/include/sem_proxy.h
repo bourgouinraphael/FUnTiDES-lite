@@ -111,7 +111,7 @@ class SEMproxy
   // sismo
   interval_option sismos_opt;
   std::string sismos_positions_path_;
-  std::string sismos_output_folder_;
+  std::string sismos_output_file_;
   std::ofstream sismos_file_;
   int sismos_time_interval_;
   bool sismos_save_binary_;
