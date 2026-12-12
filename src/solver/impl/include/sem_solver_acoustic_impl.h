@@ -369,6 +369,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                std::vector<int> &sismosNodeIdx,
                bool saveBinary,
                bool rle,
+               float rle_min_distance,
                std::vector<std::tuple<int, float>> &rleData,
                std::ofstream &file)
 {
@@ -447,7 +448,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                 if (current_count == -1){
                     current_pressure = pressure;
                     current_count = 1;
-                } else if (pressure == current_pressure) {
+                } else if (fabs(pressure - current_pressure) <= rle_min_distance) {
                     current_count++;
                 } else {
                     flush();

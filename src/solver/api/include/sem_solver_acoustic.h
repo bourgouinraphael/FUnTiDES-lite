@@ -151,6 +151,7 @@ class SEMsolverAcoustic : public SEMSolverBase
                   std::vector<int> &sismosNodeIdx,
                   bool saveBinary,
                   bool rle,
+                  float rle_min_distance,
                   std::vector<std::tuple<int, float>> &rleData,
                   std::ofstream &file);
   

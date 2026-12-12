@@ -70,6 +70,7 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   sismos_time_interval_ = opt.sismosInterval;
   sismos_save_binary_ = opt.sismosSaveBinary;
   sismos_rle_ = opt.sismosRLE;
+  sismos_rle_min_distance_ = opt.sismosRLEMinDistance;
 
   is_histogram_ = opt.saveHistogram;
   histogram_interval_ = opt.histogramInterval;
@@ -282,7 +283,7 @@ void SEMproxy::run()
 
     if (sismos_opt.test(indexTimeSample)){
         auto t0 = std::chrono::steady_clock::now();
-        m_solver->saveSismos(indexTimeSample, num_sample_, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, rleData, sismos_file_);
+        m_solver->saveSismos(indexTimeSample, num_sample_, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, sismos_rle_min_distance_, rleData, sismos_file_);
         auto t1 = std::chrono::steady_clock::now();
         sismos_save_time += (t1 - t0);
     }

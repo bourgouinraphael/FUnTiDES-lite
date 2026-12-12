@@ -116,6 +116,7 @@ class SEMproxy
   int sismos_time_interval_;
   bool sismos_save_binary_;
   bool sismos_rle_;
+  float sismos_rle_min_distance_;
 
   // histogram
   bool is_histogram_;
