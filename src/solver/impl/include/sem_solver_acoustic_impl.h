@@ -438,9 +438,9 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
 
                 auto& [current_count, current_pressure] = rleData.at(posIdx);
 
-                auto flush = [&]{
+                auto flush = [&](int timeStep){
                     file.write(reinterpret_cast<const char*>(&posIdx), sizeof(posIdx));
-                    file.write(reinterpret_cast<const char*>(&indexTimeStep), sizeof(indexTimeStep));
+                    file.write(reinterpret_cast<const char*>(&timeStep), sizeof(timeStep));
                     file.write(reinterpret_cast<const char*>(&current_count), sizeof(current_count));
                     file.write(reinterpret_cast<const char*>(&current_pressure), sizeof(current_pressure));
                 };
@@ -451,13 +451,13 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                 } else if (fabs(pressure - current_pressure) <= rle_min_distance) {
                     current_count++;
                 } else {
-                    flush();
+                    flush(indexTimeStep - 1);
                     current_pressure = pressure;
                     current_count = 1;
                 }
 
                 if (indexTimeStep == maxTimeStep - 1 && current_count > 0){
-                    flush();
+                    flush(indexTimeStep);
                 }
             }
         } else {
