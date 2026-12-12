@@ -29,12 +29,18 @@ class SemProxyOptions
 
   bool saveSnapshot = false;
   int snapshotInterval = 1;
-  std::string snapshotFolder = ".";
+  std::string snapshotPath = "./snapshot";
+  bool snapshotSaveBinary = false;
+  int snapshotQuantisationLevel = 0;
+  bool snapshotRLE = false;
   
   bool saveSismos = false;
   int sismosInterval = 1;
-  std::string sismosOutputFolder = ".";
+  std::string sismosOutputFile = "./sismos.csv";
   std::string sismosPosPath = "sismos_coords.csv";
+  bool sismosSaveBinary = false;
+  bool sismosRLE = false;
+  float sismosRLEMinDistance = 0;
   
   bool saveHistogram = false;
   double histogramInterval = 0.2;
@@ -86,12 +92,19 @@ class SemProxyOptions
         
         ("save-snapshot", "Enable snapshots (for each frame by default)", cxxopts::value<bool>(o.saveSnapshot))
         ("snapshot-interval", "Specify the snapshots frames interval", cxxopts::value<int>(o.snapshotInterval))
-        ("snapshot-folder", "Folder for snapshot CSV files", cxxopts::value<std::string>(o.snapshotFolder))
+        ("snapshot-path", "Folder for snapshot file", cxxopts::value<std::string>(o.snapshotPath))
+        ("snapshot-save-binary", "Wether to save the snapshot data in binary or not", cxxopts::value<bool>(o.snapshotSaveBinary))
+        ("snapshot-quantisation-level", "The level of quantisation of the stored data (either 0, 8, or 16)", cxxopts::value<int>(o.snapshotQuantisationLevel))
+        ("snapshot-rle", "Activate RLE compression on snapshots", cxxopts::value<bool>(o.snapshotRLE))
         
         ("save-sismos", "Enable sismos (for each frame by default)", cxxopts::value<bool>(o.saveSismos))
         ("sismos-save-interval", "Specify the sismos save frames interval", cxxopts::value<int>(o.sismosInterval))
-        ("sismos-save-folder", "Specify the folder in which the sismos positions will be saved", cxxopts::value<std::string>(o.sismosOutputFolder))
+        ("sismos-save-file", "Specify the file in which the sismos positions will be saved", cxxopts::value<std::string>(o.sismosOutputFile))
         ("sismos-pos-file", "Specify the file storing the sismos positions", cxxopts::value<std::string>(o.sismosPosPath))
+        ("sismos-save-binary", "Enable binary storage of sismos data", cxxopts::value<bool>(o.sismosSaveBinary))
+        ("sismos-rle", "Enable rle on binary storage of sismos data", cxxopts::value<bool>(o.sismosRLE))
+        ("sismos-rle-min-distance", "Minimum distance between pressures to consider them different for rle", cxxopts::value<float>(o.sismosRLEMinDistance))
+
         ("save-histogram", "Save an histogram-like data structure for pressure values", cxxopts::value<bool>(o.saveHistogram))
         ("histogram-interval", "Specify the size of the pressure intervals", cxxopts::value<double>(o.histogramInterval))
         ("histogram-file", "The name of the file in which the histogram is saved", cxxopts::value<std::string>(o.histogramFile))

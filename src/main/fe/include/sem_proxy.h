@@ -102,15 +102,21 @@ class SEMproxy
 
   // snapshots
   interval_option snapshots_opt;
-  std::string snap_folder_;
+  std::string snap_path_;
   std::ofstream snap_file_;
+  bool snapshot_save_binary_;
+  int snapshot_quantisation_level_;
+  bool snapshot_rle_;
   
   // sismo
   interval_option sismos_opt;
   std::string sismos_positions_path_;
-  std::string sismos_output_folder_;
+  std::string sismos_output_file_;
   std::ofstream sismos_file_;
   int sismos_time_interval_;
+  bool sismos_save_binary_;
+  bool sismos_rle_;
+  float sismos_rle_min_distance_;
 
   // histogram
   bool is_histogram_;

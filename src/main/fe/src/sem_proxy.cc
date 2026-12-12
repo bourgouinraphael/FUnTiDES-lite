@@ -59,12 +59,18 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   bool isElastic = isElastic_;
 
   snapshots_opt = {opt.saveSnapshot, opt.snapshotInterval};
-  snap_folder_ = opt.snapshotFolder;
+  snap_path_ = opt.snapshotPath;
+  snapshot_save_binary_ = opt.snapshotSaveBinary;
+  snapshot_quantisation_level_ = opt.snapshotQuantisationLevel;
+  snapshot_rle_ = opt.snapshotRLE;
 
   sismos_opt = {opt.saveSismos, opt.sismosInterval};
   sismos_positions_path_ = opt.sismosPosPath;
-  sismos_output_folder_ = opt.sismosOutputFolder;
+  sismos_output_file_ = opt.sismosOutputFile;
   sismos_time_interval_ = opt.sismosInterval;
+  sismos_save_binary_ = opt.sismosSaveBinary;
+  sismos_rle_ = opt.sismosRLE;
+  sismos_rle_min_distance_ = opt.sismosRLEMinDistance;
 
   is_histogram_ = opt.saveHistogram;
   histogram_interval_ = opt.histogramInterval;
@@ -165,25 +171,30 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   std::cout << "Simulated time is " << timemax_ << "s" << std::endl;
 
   std::cout << "Snapshots are " << (snapshots_opt.is_used ? "enabled" : "disabled") << std::endl;
+
   if (snapshots_opt.is_used) {
     std::ostringstream filename;
-    filename << snap_folder_ << "/snapshots.csv";
-    snap_folder_ = filename.str();
+    filename << snap_path_ ;
+    snap_path_= filename.str();
 
-    snap_file_.open(snap_folder_);
+    if (snapshot_save_binary_){
+        snap_file_.open(snap_path_, std::ios::binary);
+    } else {
+        snap_file_.open(snap_path_);
+    }
     if (!snap_file_.is_open())
-      throw std::runtime_error("Unable to open snapshot file: " + snap_folder_);
+      throw std::runtime_error("Unable to open snapshot file: " + snap_path_);
 
     std::cout << "Snapshots are generated each " << snapshots_opt.interval << "frame(s)" << std::endl;
-    std::cout << "Snapshots are saved in \"" << snap_folder_ << "\"" << std::endl;
+    std::cout << "Snapshots are saved in \"" << snap_path_ << "\"" << std::endl;
   }
   
   std::cout << "Sismos are " << (sismos_opt.is_used ? "enabled" : "disabled") << std::endl;
   if (sismos_opt.is_used) {
     init_sismos();
     std::cout << "Loaded " << sismosPositions.size() << " sismos positions from \"" << sismos_positions_path_ << "\"" << std::endl;
-    std::cout << "Sismos are generated each " << sismos_opt.interval << "frame(s)" << std::endl;
-    std::cout << "Sismos are saved in \"" << sismos_output_folder_ << "\"" << std::endl;
+    std::cout << "Sismos are generated each " << sismos_opt.interval << " frame(s)" << std::endl;
+    std::cout << "Sismos are saved in \"" << sismos_output_file_ << "\"" << std::endl;
   }
   if (is_histogram_) {
     std::cout << "Histogram is saved" << std::endl;
@@ -198,6 +209,10 @@ void SEMproxy::run()
 
   SEMsolverDataAcoustic solverData(i1, i2, myRHSTerm, pnGlobal, rhsElement,
                                    rhsWeights);
+
+  std::chrono::steady_clock::duration snapshot_save_time{};
+
+  std::chrono::steady_clock::duration sismos_save_time{};
 
   float min;
   std::chrono::steady_clock::duration min_computation_time{};
@@ -217,6 +232,12 @@ void SEMproxy::run()
   std::vector<int> operationOrder = {0, 1, 2, 3};
   std::mt19937 rng(std::random_device{}());
 
+  std::vector<std::tuple<int, float>> rleData;
+  if (sismos_opt.is_used && sismos_save_binary_ && sismos_rle_) {
+      for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+          rleData.push_back(make_tuple(-1, 0));
+      }
+  }
   ///////////////////////////////////////////////////////////////////////////////
   for (int indexTimeSample = 0; indexTimeSample < num_sample_; indexTimeSample++)
   {
@@ -253,11 +274,20 @@ void SEMproxy::run()
 
     pnAtReceiver(0, indexTimeSample) = varnp1;
 
-    if (snapshots_opt.test(indexTimeSample))
-      m_solver->saveSnapshot(indexTimeSample, i1, pnGlobal, snap_file_);
+    if (snapshots_opt.test(indexTimeSample)){
+        auto t0 = std::chrono::steady_clock::now();
+        m_solver->saveSnapshot(indexTimeSample, i1, pnGlobal, snapshot_save_binary_, snapshot_quantisation_level_, snapshot_rle_, parallel_, snap_file_);
+        auto t1 = std::chrono::steady_clock::now();
+        snapshot_save_time += (t1 - t0);
+    }
 
-    if (sismos_opt.test(indexTimeSample))
-      save_sismos(indexTimeSample);
+    if (sismos_opt.test(indexTimeSample)){
+        auto t0 = std::chrono::steady_clock::now();
+        m_solver->saveSismos(indexTimeSample, num_sample_, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, sismos_rle_min_distance_, rleData, sismos_file_);
+        auto t1 = std::chrono::steady_clock::now();
+        sismos_save_time += (t1 - t0);
+    }
+
 
     std::shuffle(operationOrder.begin(), operationOrder.end(), rng);
     for (int op : operationOrder) {
@@ -316,11 +346,17 @@ void SEMproxy::run()
   }
   ///////////////////////////////////////////////////////////////////////////////
 
-  if (snapshots_opt.is_used)
+  if (snapshots_opt.is_used){
     snap_file_.close();
+    std::cout << "------------------------------------------------\n" << std::endl;
+    std::cout << "Snapshot save time: " << std::chrono::duration_cast<std::chrono::milliseconds>(snapshot_save_time).count() << "ms" << std::endl;
+  }
 
-  if (sismos_opt.is_used)
-    sismos_file_.close();
+  if (sismos_opt.is_used){
+      sismos_file_.close();
+      std::cout << "------------------------------------------------\n" << std::endl;
+      std::cout << "Sismos save time: " << std::chrono::duration_cast<std::chrono::milliseconds>(sismos_save_time).count() << "ms" << std::endl;
+  }
 
   if (min_opt.is_used || max_opt.is_used || mean_opt.is_used || variance_opt.is_used) {
     std::cout << "------------------------------------------------\n" << std::endl;
@@ -435,35 +471,9 @@ void SEMproxy::init_sismos()
     }
   }
 
-  std::ostringstream output_filename;
-  output_filename << sismos_output_folder_ << "/sismos.csv";
-  sismos_output_folder_ = output_filename.str();
-  
-  sismos_file_.open(sismos_output_folder_);
+  sismos_file_.open(sismos_output_file_);
   if (!sismos_file_)
-    throw std::runtime_error("Unable to open sismos save file: " + sismos_output_folder_);
-}
-
-// saves the sismos data in a csv file with "," as separator
-// columns: x,y,z,pressure
-void SEMproxy::save_sismos(const int &indexTimeStep)
-{
-  if (indexTimeStep == 0)
-    sismos_file_ << "iteration,node_id,x,y,z,pressure" << std::endl;
-
-  for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++) {
-      // If the nodeidx doesn't correspond to any nodeIdx, ignore it
-      int nodeIdx = sismosNodeIdx[posIdx];
-      if (nodeIdx == -1) {
-          continue;
-      }
-
-      const auto& sismoPos = sismosPositions[posIdx];
-
-      auto pressure = pnGlobal(nodeIdx, i1);
-      sismos_file_ << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ',' 
-          << sismoPos[1] << ',' << sismoPos[2] << ',' << pressure << std::endl;
-  }
+    throw std::runtime_error("Unable to open sismos save file: " + sismos_output_file_);
 }
 
 void SEMproxy::init_histogram()
