@@ -231,6 +231,12 @@ void SEMproxy::run()
   std::vector<int> operationOrder = {0, 1, 2, 3};
   std::mt19937 rng(std::random_device{}());
 
+  std::vector<std::tuple<int, float>> rleData;
+  if (sismos_opt.is_used && sismos_save_binary_ && sismos_rle_) {
+      for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+          rleData.push_back(make_tuple(-1, 0));
+      }
+  }
   ///////////////////////////////////////////////////////////////////////////////
   for (int indexTimeSample = 0; indexTimeSample < num_sample_; indexTimeSample++)
   {
@@ -276,7 +282,7 @@ void SEMproxy::run()
 
     if (sismos_opt.test(indexTimeSample)){
         auto t0 = std::chrono::steady_clock::now();
-        m_solver->saveSismos(indexTimeSample, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, sismos_file_);
+        m_solver->saveSismos(indexTimeSample, num_sample_, i1, pnGlobal, sismosPositions, sismosNodeIdx, sismos_save_binary_, sismos_rle_, rleData, sismos_file_);
         auto t1 = std::chrono::steady_clock::now();
         sismos_save_time += (t1 - t0);
     }

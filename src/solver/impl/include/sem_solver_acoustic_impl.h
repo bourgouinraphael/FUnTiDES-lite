@@ -363,12 +363,13 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
 // columns: x,y,z,pressure
 template <int ORDER, typename INTEGRAL_TYPE, typename MESH_TYPE, bool IS_MODEL_ON_NODES>
 void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
-    saveSismos(const int &indexTimeStep, int &i1,
+    saveSismos(const int &indexTimeStep, const int &maxTimeStep, int &i1,
                const ARRAY_REAL_VIEW &fieldGlobal,
-               std::vector<std::array<float, 3>> sismosPositions,
-               std::vector<int> sismosNodeIdx,
+               std::vector<std::array<float, 3>> &sismosPositions,
+               std::vector<int> &sismosNodeIdx,
                bool saveBinary,
                bool rle,
+               std::vector<std::tuple<int, float>> &rleData,
                std::ofstream &file)
 {
     if (!saveBinary){
@@ -425,16 +426,51 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
             }
         }
         
-        // Each iteration has the form <indexTimeStep><pressureSismo1><pressureSismo2>...
-        file.write(reinterpret_cast<const char *>(&indexTimeStep), sizeof(indexTimeStep));
-        for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
-            int nodeIdx = sismosNodeIdx[posIdx];
-            if (nodeIdx == -1) continue;
+        if (rle){
+            // Each record is of the shape <sismoIdx><indexTimeStep><count><pressure>
+            for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+                int nodeIdx = sismosNodeIdx[posIdx];
+                if (nodeIdx == -1) continue;
 
-            const auto &sismoPos = sismosPositions[posIdx];
-            const auto pressure = fieldGlobal(nodeIdx, i1);
+                const auto &sismoPos = sismosPositions[posIdx];
+                const auto pressure = fieldGlobal(nodeIdx, i1);
 
-            file.write(reinterpret_cast<const char*>(&pressure), sizeof(pressure));
+                auto& [current_count, current_pressure] = rleData.at(posIdx);
+
+                auto flush = [&]{
+                    file.write(reinterpret_cast<const char*>(&posIdx), sizeof(posIdx));
+                    file.write(reinterpret_cast<const char*>(&indexTimeStep), sizeof(indexTimeStep));
+                    file.write(reinterpret_cast<const char*>(&current_count), sizeof(current_count));
+                    file.write(reinterpret_cast<const char*>(&current_pressure), sizeof(current_pressure));
+                };
+
+                if (current_count == -1){
+                    current_pressure = pressure;
+                    current_count = 1;
+                } else if (pressure == current_pressure) {
+                    current_count++;
+                } else {
+                    flush();
+                    current_pressure = pressure;
+                    current_count = 1;
+                }
+
+                if (indexTimeStep == maxTimeStep - 1 && current_count > 0){
+                    flush();
+                }
+            }
+        } else {
+            // Each iteration has the form <indexTimeStep><pressureSismo1><pressureSismo2>...
+            file.write(reinterpret_cast<const char *>(&indexTimeStep), sizeof(indexTimeStep));
+            for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
+                int nodeIdx = sismosNodeIdx[posIdx];
+                if (nodeIdx == -1) continue;
+
+                const auto &sismoPos = sismosPositions[posIdx];
+                const auto pressure = fieldGlobal(nodeIdx, i1);
+
+                file.write(reinterpret_cast<const char*>(&pressure), sizeof(pressure));
+            }
         }
     }
 
