@@ -73,6 +73,8 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   sismos_rle_min_distance_ = opt.sismosRLEMinDistance;
 
   is_histogram_ = opt.saveHistogram;
+  histogram_min_ = opt.histogramMin;
+  histogram_max_ = opt.histogramMax;
   histogram_interval_ = opt.histogramInterval;
   histogram_file_ = opt.histogramFile;
   
@@ -330,7 +332,7 @@ void SEMproxy::run()
 
     if(is_histogram_){
         auto t0 = std::chrono::steady_clock::now();
-        m_solver->updateHistogram(i1, pnGlobal, histo);
+        m_solver->updateHistogram(i1, pnGlobal, histo, parallel_);
         auto t1 = std::chrono::steady_clock::now();
         hist_computation_time += (t1 - t0);
     }
@@ -478,10 +480,22 @@ void SEMproxy::init_sismos()
 
 void SEMproxy::init_histogram()
 {
-    histo.array = {};
-    histo.min = 0;
-    histo.max = 0;
+    histo.min = histogram_min_;
+    histo.max = histogram_max_;
     histo.interval = histogram_interval_;
+    histo.len = static_cast<int>(std::ceil((histo.max - histo.min) / histo.interval));
+
+    histo.array = Kokkos::View<int*>("Histogram", histo.len);
+    Kokkos::deep_copy(histo.array, 0);
+
+    if (parallel_)
+    {
+      histo.nodesPerBloc = 256;
+      histo.blocsNumber = (m_mesh->getNumberOfNodes() + histo.nodesPerBloc - 1) / histo.nodesPerBloc;
+
+      histo.partial = Kokkos::View<int**>("PartialHistogram", histo.blocsNumber, histo.len);
+      Kokkos::deep_copy(histo.partial, 0);
+    }
 }
 
 // Initialize sources

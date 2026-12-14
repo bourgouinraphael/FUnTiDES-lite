@@ -43,6 +43,8 @@ class SemProxyOptions
   float sismosRLEMinDistance = 0;
   
   bool saveHistogram = false;
+  double histogramMin = -10;
+  double histogramMax = 10;
   double histogramInterval = 0.2;
   std::string histogramFile = "histogram.csv";
   
@@ -106,6 +108,8 @@ class SemProxyOptions
         ("sismos-rle-min-distance", "Minimum distance between pressures to consider them different for rle", cxxopts::value<float>(o.sismosRLEMinDistance))
 
         ("save-histogram", "Save an histogram-like data structure for pressure values", cxxopts::value<bool>(o.saveHistogram))
+        ("histogram-min", "Specify the minimum pressure value", cxxopts::value<double>(o.histogramMin))
+        ("histogram-max", "Specify the maximum pressure value", cxxopts::value<double>(o.histogramMax))
         ("histogram-interval", "Specify the size of the pressure intervals", cxxopts::value<double>(o.histogramInterval))
         ("histogram-file", "The name of the file in which the histogram is saved", cxxopts::value<std::string>(o.histogramFile))
 
@@ -117,7 +121,6 @@ class SemProxyOptions
         ("mean-interval", "Specify the mean computation frames interval", cxxopts::value<int>(o.meanInterval))
         ("save-variance", "Enable variance computation (for each frame by default)", cxxopts::value<bool>(o.saveVariance))
         ("variance-interval", "Specify the variance save frames interval", cxxopts::value<int>(o.varianceInterval))
-        
 
         ("parallel", "Use Kokkos for parallel reductions for operations such as min, max, etc.", cxxopts::value<bool>(o.parallel));
   }

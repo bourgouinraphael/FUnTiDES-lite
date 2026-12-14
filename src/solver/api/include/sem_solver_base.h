@@ -112,7 +112,8 @@ class SEMSolverBase : public SolverBase
 
   virtual void updateHistogram(int &i1,
                                const ARRAY_REAL_VIEW &field,
-                               histogram &histo) = 0;
+                               histogram &histo,
+                               const bool &parallel) = 0;
   
   virtual float computeVariance(int &i1,
                             const ARRAY_REAL_VIEW &field,

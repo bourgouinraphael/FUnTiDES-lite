@@ -550,11 +550,14 @@ float SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
 
 template <int ORDER, typename INTEGRAL_TYPE, typename MESH_TYPE, bool IS_MODEL_ON_NODES>
 void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
-    updateHistogram(int &i1, const ARRAY_REAL_VIEW &fieldGlobal, histogram &histo)
+    updateHistogram(int &i1, const ARRAY_REAL_VIEW &fieldGlobal, histogram &histo, const bool &parallel)
 {
-  for(int i = 0; i < m_mesh.getNumberOfNodes(); i++)
-  {
-    histo.add(fieldGlobal(i, i1));
+  if (parallel) {
+    histo.add_parallel(m_mesh.getNumberOfNodes(), i1, fieldGlobal);
+  }
+  
+  else {
+    histo.add_seq(m_mesh.getNumberOfNodes(), i1, fieldGlobal);
   }
 }
 

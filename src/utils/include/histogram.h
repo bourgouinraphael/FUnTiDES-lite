@@ -5,54 +5,121 @@
 #include <iomanip>
 
 struct histogram {
-  std::vector<int> array;
+  Kokkos::View<int*> array;
   double min;
   double max;
   double interval;
-  
-  void add(double value)
+  int len;
+
+  Kokkos::View<int**> partial;
+  int nodesPerBloc;
+  int blocsNumber;
+
+  void add_parallel(const int numberOfNodes, const int i1, const ARRAY_REAL_VIEW &fieldGlobal)
   {
-    int pos;
-    if (value >= max)
+    auto arrayShallow = array;
+    const double minShallow = min;
+    const double maxShallow = max;
+    const double intervalShallow = interval;
+    const int lenShallow = len;
+
+    auto partialShallow = partial;
+    const int nodesPerBlocShallow = nodesPerBloc;
+    const int blocsNumberShallow = blocsNumber;
+
+    using TeamPolicy = Kokkos::TeamPolicy<>;
+    using MemberType = TeamPolicy::member_type;
+
+    Kokkos::parallel_for(
+      "Histogram",
+      TeamPolicy(blocsNumberShallow, Kokkos::AUTO()),
+      KOKKOS_LAMBDA(const MemberType& team)
       {
-        double i;
-        for(i = max; i < value; i+= interval)
+        const int blocId = team.league_rank();
+
+        Kokkos::parallel_for(
+          Kokkos::TeamThreadRange(team, nodesPerBlocShallow),
+          [&](const int threadId)
+          {
+            const int nodeId = blocId * nodesPerBlocShallow + threadId;
+            if (nodeId >= numberOfNodes) {
+              return;
+            }
+
+            const double value = fieldGlobal(nodeId, i1);
+            if (value < minShallow || value >= maxShallow) {
+              return;
+            }
+
+            const int pos = static_cast<int>((value - minShallow) / intervalShallow);
+            if (pos >= 0 && pos < lenShallow)
+            {
+              Kokkos::atomic_increment(&partialShallow(blocId, pos));
+            }
+          }
+        );
+      }
+    );
+
+    Kokkos::fence();
+
+    Kokkos::parallel_for(
+      "MergeHistogram",
+      Kokkos::RangePolicy<>(0, lenShallow),
+      KOKKOS_LAMBDA(const int bin)
+      {
+        int sum = 0;
+
+        for (int bloc = 0; bloc < blocsNumberShallow; bloc++)
         {
-          array.push_back(0);
+          sum += partialShallow(bloc, bin);
         }
-        max = i;
-        array.push_back(1);
+                
+        arrayShallow(bin) += sum;
       }
-    else if(value < min)
+    );
+
+    Kokkos::fence();
+    Kokkos::deep_copy(partialShallow, 0);
+  }
+  
+  void add_seq(const int numberOfNodes, int &i1, const ARRAY_REAL_VIEW &fieldGlobal)
+  {
+    for(int i = 0; i < numberOfNodes; i++)
     {
-      double i;
-      for(i  = min; i > value; i -= interval)
+      double value = fieldGlobal(i, i1);
+      if (value < min || value >= max)
       {
-        array.insert(array.cbegin(), 0);
+        continue;
       }
-      min = i;
-      array.insert(array.cbegin(), 1);
-    }
-    else
-    {
-      pos = (min < 0) ? (value - min) / interval : value / interval;
-      array.at(pos) += 1;
+
+      int pos = static_cast<int>((value - min) / interval);
+      if (pos >= 0 && pos < len)
+      {
+        array(pos) += 1;
+      }
     }
   }
 
-  void save(std::string filename){
+  void save(std::string filename)
+  {
     std::ofstream file(filename);
-    if (!file){
-        throw std::runtime_error("Unable to open histogram save file: " +
-                                filename);
+
+    if (!file) 
+    {
+        throw std::runtime_error("Unable to open histogram save file: " + filename);
     }
 
-    file << "bin,count" << std::endl;
+    file << "from,to,count" << std::endl;
+
+    auto array_host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), array);
     double current_bin = min;
-    for (auto it = array.begin(); it < array.end(); it++)
+
+    for (size_t i = 0; i < array.extent(0); i++)
     {
-        file << std::fixed << std::setprecision(numeric_limits<double>::max_digits10) << current_bin << ',' << *it << std::endl;
+        file << std::fixed << std::setprecision(2) << current_bin;
         current_bin += interval;
+        file << ',' << current_bin << ','  << array_host(i) << std::endl;
     }
   }
 };
