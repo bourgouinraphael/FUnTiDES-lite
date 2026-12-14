@@ -159,7 +159,8 @@ class SEMsolverAcoustic : public SEMSolverBase
   
   virtual void updateHistogram(int &i1,
                                const ARRAY_REAL_VIEW &field,
-                               histogram &histo);
+                               histogram &histo,
+                               const bool &parallel);
   
   /**
    * @brief Apply external forcing to the global displacement field.

@@ -114,6 +114,8 @@ class SEMproxy
 
   // histogram
   bool is_histogram_;
+  double histogram_min_;
+  double histogram_max_;
   double histogram_interval_;
   std::string histogram_file_;
 
