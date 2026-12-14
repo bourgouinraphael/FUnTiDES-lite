@@ -36,8 +36,11 @@ class SemProxyOptions
   
   bool saveSismos = false;
   int sismosInterval = 1;
-  std::string sismosOutputFolder = ".";
+  std::string sismosOutputFile = "./sismos.csv";
   std::string sismosPosPath = "sismos_coords.csv";
+  bool sismosSaveBinary = false;
+  bool sismosRLE = false;
+  float sismosRLEMinDistance = 0;
   
   bool saveHistogram = false;
   double histogramInterval = 0.2;
@@ -96,8 +99,12 @@ class SemProxyOptions
         
         ("save-sismos", "Enable sismos (for each frame by default)", cxxopts::value<bool>(o.saveSismos))
         ("sismos-save-interval", "Specify the sismos save frames interval", cxxopts::value<int>(o.sismosInterval))
-        ("sismos-save-folder", "Specify the folder in which the sismos positions will be saved", cxxopts::value<std::string>(o.sismosOutputFolder))
+        ("sismos-save-file", "Specify the file in which the sismos positions will be saved", cxxopts::value<std::string>(o.sismosOutputFile))
         ("sismos-pos-file", "Specify the file storing the sismos positions", cxxopts::value<std::string>(o.sismosPosPath))
+        ("sismos-save-binary", "Enable binary storage of sismos data", cxxopts::value<bool>(o.sismosSaveBinary))
+        ("sismos-rle", "Enable rle on binary storage of sismos data", cxxopts::value<bool>(o.sismosRLE))
+        ("sismos-rle-min-distance", "Minimum distance between pressures to consider them different for rle", cxxopts::value<float>(o.sismosRLEMinDistance))
+
         ("save-histogram", "Save an histogram-like data structure for pressure values", cxxopts::value<bool>(o.saveHistogram))
         ("histogram-interval", "Specify the size of the pressure intervals", cxxopts::value<double>(o.histogramInterval))
         ("histogram-file", "The name of the file in which the histogram is saved", cxxopts::value<std::string>(o.histogramFile))
