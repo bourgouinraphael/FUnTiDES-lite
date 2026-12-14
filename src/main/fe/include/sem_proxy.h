@@ -21,6 +21,7 @@
 
 
 #include "sem_proxy_options.h"
+#include "histogram.h"
 
 struct interval_option {
   bool is_used;
@@ -103,15 +104,30 @@ class SEMproxy
 
   // snapshots
   interval_option snapshots_opt;
-  std::string snap_folder_;
+  std::string snap_path_;
   std::ofstream snap_file_;
-  
+  bool snapshot_save_binary_;
+  int snapshot_quantisation_level_;
+  bool snapshot_rle_;
+
   // sismo
   interval_option sismos_opt;
   std::string sismos_positions_path_;
-  std::string sismos_output_folder_;
   std::string snapshot_image_output_folder_;
   PpmRenderConfig ppm_render_config_;
+  std::string sismos_output_file_;
+  std::ofstream sismos_file_;
+  int sismos_time_interval_;
+  bool sismos_save_binary_;
+  bool sismos_rle_;
+  float sismos_rle_min_distance_;
+
+  // histogram
+  bool is_histogram_;
+  double histogram_min_;
+  double histogram_max_;
+  double histogram_interval_;
+  std::string histogram_file_;
 
   // min, max, mean
   interval_option min_opt;
@@ -155,6 +171,8 @@ class SEMproxy
   std::vector<std::array<float, 3>> sismosPositions;
   std::vector<int> sismosNodeIdx;
 
+  histogram histo;
+
   // initialize source and RHS
   void init_source();
 
@@ -164,8 +182,8 @@ class SEMproxy
   // read the sismos from a file to an array containing their coordinates
   void init_sismos();
 
-  // save the sismos data in a csv file
-  void save_sismos(const int &indexTimeStep);
+  // initialize the necessary structures and variables for histogram
+  void init_histogram();
 
   // private methods to pars argv options
   int getPhysic(string physicArg);

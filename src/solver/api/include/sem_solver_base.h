@@ -3,6 +3,7 @@
 #define SEM_SOLVERBASE_HPP_
 
 #include <solver_base.h>
+#include <histogram.h>
 
 #include <cmath>
 #include "welford_variance.h"
@@ -81,7 +82,21 @@ class SEMSolverBase : public SolverBase
   virtual void saveSnapshot(const int &indexTimeStep,
                             int &i1,
                             const ARRAY_REAL_VIEW &field,
+                            bool saveBinary,
+                            int quantisationLevel,
+                            bool rle,
+                            const bool parallelMinMax,
                             std::ofstream &file) = 0;
+
+  virtual void saveSismos(const int &indexTimeStep, const int &maxTimeStep, int &i1,
+                          const ARRAY_REAL_VIEW &fieldGlobal,
+                          std::vector<std::array<float, 3>> &sismosPositions,
+                          std::vector<int> &sismosNodeIdx,
+                          bool saveBinary,
+                          bool rle,
+                          float rle_min_distance,
+                          std::vector<std::tuple<int, float>> &rleData,
+                          std::ofstream &file) = 0;
 
   virtual float computeMin(int &i1,
                            const ARRAY_REAL_VIEW &field,
@@ -94,6 +109,12 @@ class SEMSolverBase : public SolverBase
   virtual float computeMean(int &i1,
                             const ARRAY_REAL_VIEW &field,
                             const bool &parallel) = 0;
+
+  virtual void updateHistogram(int &i1,
+                               const ARRAY_REAL_VIEW &field,
+                               histogram &histo,
+                               const bool &parallel) = 0;
+  
   virtual float computeVariance(int &i1,
                             const ARRAY_REAL_VIEW &field,
                             const bool &parallel) = 0;
