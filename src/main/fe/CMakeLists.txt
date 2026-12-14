@@ -6,6 +6,7 @@ if(COMPILE_SEM)
     src/main.cc
     src/sem_proxy.cc
     src/ppm.cc
+    src/pressure_interpolation.cc
   )
 
   target_include_directories(semproxy
