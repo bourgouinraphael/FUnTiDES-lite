@@ -12,18 +12,19 @@
 #include <sem_solver_acoustic.h>
 #include <source_and_receiver_utils.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cxxopts.hpp>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
-#include <sstream>
-#include <variant>
-
-#include <iostream>
-#include <chrono>
-
-#include <algorithm>
 #include <random>
+#include <sstream>
+#include <utility>
+#include <variant>
 #include <vector>
+
+#include "ppm.h"
 
 using namespace SourceAndReceiverUtils;
 
@@ -64,12 +65,46 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   sismos_opt = {opt.saveSismos, opt.sismosInterval};
   sismos_positions_path_ = opt.sismosPosPath;
   sismos_output_folder_ = opt.sismosOutputFolder;
-  
+  snapshot_image_output_folder_ = opt.snapshotImageOutputFolder;
+  if (opt.saveSnapshotImage)
+  {
+    std::filesystem::create_directories(snapshot_image_output_folder_);
+    if (!std::filesystem::is_directory(snapshot_image_output_folder_))
+      throw std::runtime_error(
+          "Snapshot image output path is not a directory: " +
+          snapshot_image_output_folder_);
+  }
+  const int firstAxis = opt.ppmPlane == "yz" ? 1 : 0;
+  const int secondAxis = opt.ppmPlane == "xy" ? 1 : 2;
+  const int fixedAxis =
+      opt.ppmPlane == "xy" ? 2 : (opt.ppmPlane == "xz" ? 1 : 0);
+  if (opt.ppmPosition >= 0.f && opt.ppmPosition > domain_size_[fixedAxis])
+    throw std::invalid_argument("ppm-position is outside the selected axis");
+  ppm_render_config_ = {
+      .elementCounts = {nb_elements_[0], nb_elements_[1], nb_elements_[2]},
+      .domainSizes = {domain_size_[0], domain_size_[1], domain_size_[2]},
+      .firstAxis = firstAxis,
+      .secondAxis = secondAxis,
+      .fixedAxis = fixedAxis,
+      .fixedPosition = opt.ppmPosition >= 0.f
+                           ? opt.ppmPosition
+                           : domain_size_[fixedAxis] * 0.5f,
+      .width = opt.ppmWidth > 0 ? opt.ppmWidth : nb_nodes_[firstAxis],
+      .height = opt.ppmHeight > 0 ? opt.ppmHeight : nb_nodes_[secondAxis],
+      .palette = parseColorPalette(opt.ppmPalette),
+      .runningNormalization = opt.ppmNormalization == "running",
+      .fixedNormalization = opt.ppmNormalization == "fixed",
+      .runningMax = 0.f,
+      .fixedMax = opt.ppmVmax,
+      .useKokkos = opt.parallel,
+      .binary = opt.ppmBinary
+    };
+
   min_opt = {opt.saveMin, opt.minInterval};
   max_opt = {opt.saveMax, opt.maxInterval};
   mean_opt = {opt.saveMean, opt.meanInterval};
   variance_opt = {opt.saveVariance, opt.varianceInterval};
-
+  snapshot_image_opt = {opt.saveSnapshotImage, opt.snapshotImageInterval};
   parallel_ = opt.parallel;
 
   const SolverFactory::methodType methodType = getMethod(opt.method);
@@ -78,7 +113,8 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   const SolverFactory::modelLocationType modelLocation =
       isModelOnNodes ? SolverFactory::modelLocationType::OnNodes
                      : SolverFactory::modelLocationType::OnElements;
-  const SolverFactory::physicType physicType = SolverFactory::physicType::Acoustic;
+  const SolverFactory::physicType physicType =
+      SolverFactory::physicType::Acoustic;
 
   float lx = domain_size_[0];
   float ly = domain_size_[1];
@@ -159,8 +195,10 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   std::cout << "Time step is " << dt_ << "s" << std::endl;
   std::cout << "Simulated time is " << timemax_ << "s" << std::endl;
 
-  std::cout << "Snapshots are " << (snapshots_opt.is_used ? "enabled" : "disbled") << std::endl;
-  if (snapshots_opt.is_used) {
+  std::cout << "Snapshots are "
+            << (snapshots_opt.is_used ? "enabled" : "disbled") << std::endl;
+  if (snapshots_opt.is_used)
+  {
     std::ostringstream filename;
     filename << snap_folder_ << "/snapshots" << ".csv";
     snap_folder_ = filename.str();
@@ -169,16 +207,24 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
     if (!snap_file_.is_open())
       throw std::runtime_error("Unable to open snapshot file: " + snap_folder_);
 
-    std::cout << "Snapshots are generated each " << snapshots_opt.interval << "frame(s)" << std::endl;
-    std::cout << "Snapshots are saved in \"" << snap_folder_ << "\"" << std::endl;
+    std::cout << "Snapshots are generated each " << snapshots_opt.interval
+              << "frame(s)" << std::endl;
+    std::cout << "Snapshots are saved in \"" << snap_folder_ << "\""
+              << std::endl;
   }
-  
-  std::cout << "Sismos are " << (sismos_opt.is_used ? "enabled" : "disbled") << std::endl;
-  if (sismos_opt.is_used) {
+
+  std::cout << "Sismos are " << (sismos_opt.is_used ? "enabled" : "disbled")
+            << std::endl;
+  if (sismos_opt.is_used)
+  {
     init_sismos();
-    std::cout << "Loaded " << sismosPositions.size() << " sismos positions from \"" << sismos_positions_path_ << "\"" << std::endl;
-    std::cout << "Sismos are generated each " << sismos_opt.interval << "frame(s)" << std::endl;
-    std::cout << "Sismos are saved in \"" << sismos_output_folder_ << "\"" << std::endl;
+    std::cout << "Loaded " << sismosPositions.size()
+              << " sismos positions from \"" << sismos_positions_path_ << "\""
+              << std::endl;
+    std::cout << "Sismos are generated each " << sismos_opt.interval
+              << "frame(s)" << std::endl;
+    std::cout << "Sismos are saved in \"" << sismos_output_folder_ << "\""
+              << std::endl;
   }
 }
 
@@ -190,13 +236,10 @@ void SEMproxy::run()
   SEMsolverDataAcoustic solverData(i1, i2, myRHSTerm, pnGlobal, rhsElement,
                                    rhsWeights);
 
-  float min;
   std::chrono::steady_clock::duration min_computation_time{};
 
-  float max;
   std::chrono::steady_clock::duration max_computation_time{};
 
-  float mean = 0;
   int mean_iter = 0;
   std::chrono::steady_clock::duration mean_computation_time{};
 
@@ -207,7 +250,8 @@ void SEMproxy::run()
   std::mt19937 rng(std::random_device{}());
 
   ///////////////////////////////////////////////////////////////////////////////
-  for (int indexTimeSample = 0; indexTimeSample < num_sample_; indexTimeSample++)
+  for (int indexTimeSample = 0; indexTimeSample < num_sample_;
+       indexTimeSample++)
   {
     startComputeTime = system_clock::now();
     m_solver->computeOneStep(dt_, indexTimeSample, solverData);
@@ -245,32 +289,33 @@ void SEMproxy::run()
     if (snapshots_opt.test(indexTimeSample))
       m_solver->saveSnapshot(indexTimeSample, i1, pnGlobal, snap_file_);
 
-    if (sismos_opt.test(indexTimeSample))
-      save_sismos(indexTimeSample);
+    if (sismos_opt.test(indexTimeSample)) save_sismos(indexTimeSample);
 
     std::shuffle(operationOrder.begin(), operationOrder.end(), rng);
-    for (int op : operationOrder) {
-      if (op == 0 && min_opt.test(indexTimeSample)) {
+    for (int op : operationOrder)
+    {
+      if (op == 0 && min_opt.test(indexTimeSample))
+      {
         auto t0 = std::chrono::steady_clock::now();
         float local_min = m_solver->computeMin(i1, pnGlobal, parallel_);
-        if (indexTimeSample == 0 || local_min < min)
-          min = local_min;
+        if (indexTimeSample == 0 || local_min < min) min = local_min;
         Kokkos::fence();
         auto t1 = std::chrono::steady_clock::now();
         min_computation_time += (t1 - t0);
       }
 
-      else if (op == 1 && max_opt.test(indexTimeSample)) {
+      else if (op == 1 && max_opt.test(indexTimeSample))
+      {
         auto t0 = std::chrono::steady_clock::now();
         float local_max = m_solver->computeMax(i1, pnGlobal, parallel_);
-        if (indexTimeSample == 0 || local_max > max)
-          max = local_max;
+        if (indexTimeSample == 0 || local_max > max) max = local_max;
         Kokkos::fence();
         auto t1 = std::chrono::steady_clock::now();
         max_computation_time += (t1 - t0);
       }
 
-      else if (op == 2 && mean_opt.test(indexTimeSample)) {
+      else if (op == 2 && mean_opt.test(indexTimeSample))
+      {
         auto t0 = std::chrono::steady_clock::now();
         float local_mean = m_solver->computeMean(i1, pnGlobal, parallel_);
         mean += (local_mean - mean) / (++mean_iter);
@@ -278,13 +323,22 @@ void SEMproxy::run()
         auto t1 = std::chrono::steady_clock::now();
         mean_computation_time += (t1 - t0);
       }
-      else if(op == 3 && variance_opt.test(indexTimeSample)){
+      else if (op == 3 && variance_opt.test(indexTimeSample))
+      {
         auto t0 = std::chrono::steady_clock::now();
         variance = m_solver->computeVariance(i1, pnGlobal, parallel_);
         Kokkos::fence();
         auto t1 = std::chrono::steady_clock::now();
         variance_computation_time += (t1 - t0);
       }
+    }
+    if (snapshot_image_opt.test(indexTimeSample))
+    {
+      savePpmImage(snapshot_image_output_folder_, indexTimeSample, pnGlobal, i1,
+                   m_mesh->getOrder(), ppm_render_config_,
+                   [this](float x, float y, float z) {
+                     return getPressureAtPoint(x, y, z);
+                   });
     }
 
     swap(i1, i2);
@@ -297,26 +351,48 @@ void SEMproxy::run()
   }
   ///////////////////////////////////////////////////////////////////////////////
 
-  if (snapshots_opt.is_used)
-    snap_file_.close();
+  if (snapshots_opt.is_used) snap_file_.close();
 
-  if (min_opt.is_used || max_opt.is_used || mean_opt.is_used || variance_opt.is_used) {
-    std::cout << "------------------------------------------------\n" << std::endl;
-    if (min_opt.is_used) {
+  if (min_opt.is_used || max_opt.is_used || mean_opt.is_used ||
+      variance_opt.is_used)
+  {
+    std::cout << "------------------------------------------------\n"
+              << std::endl;
+    if (min_opt.is_used)
+    {
       std::cout << "Min: " << min << std::endl;
-      std::cout << "Min computation time: " << std::chrono::duration_cast<std::chrono::milliseconds>(min_computation_time).count() << "ms" << std::endl;
+      std::cout << "Min computation time: "
+                << std::chrono::duration_cast<std::chrono::milliseconds>(
+                       min_computation_time)
+                       .count()
+                << "ms" << std::endl;
     }
-    if (max_opt.is_used) {
+    if (max_opt.is_used)
+    {
       std::cout << "Max: " << max << std::endl;
-      std::cout << "Max computation time: " << std::chrono::duration_cast<std::chrono::milliseconds>(max_computation_time).count() << "ms" << std::endl;
+      std::cout << "Max computation time: "
+                << std::chrono::duration_cast<std::chrono::milliseconds>(
+                       max_computation_time)
+                       .count()
+                << "ms" << std::endl;
     }
-    if (mean_opt.is_used) {
+    if (mean_opt.is_used)
+    {
       std::cout << "Mean: " << mean << std::endl;
-      std::cout << "Mean computation time: " << std::chrono::duration_cast<std::chrono::milliseconds>(mean_computation_time).count() << "ms" << std::endl;
+      std::cout << "Mean computation time: "
+                << std::chrono::duration_cast<std::chrono::milliseconds>(
+                       mean_computation_time)
+                       .count()
+                << "ms" << std::endl;
     }
-    if (variance_opt.is_used) {
+    if (variance_opt.is_used)
+    {
       std::cout << "Variance: " << variance << std::endl;
-      std::cout << "Variance computation time: " << std::chrono::duration_cast<std::chrono::milliseconds>(variance_computation_time).count() << "ms" << std::endl;
+      std::cout << "Variance computation time: "
+                << std::chrono::duration_cast<std::chrono::milliseconds>(
+                       variance_computation_time)
+                       .count()
+                << "ms" << std::endl;
     }
   }
 
@@ -391,25 +467,29 @@ void SEMproxy::init_sismos()
           m_mesh->nodeCoord(nodeIdx, 1) == row[1] &&
           m_mesh->nodeCoord(nodeIdx, 2) == row[2])
       {
-          node = nodeIdx;
-          break;
+        node = nodeIdx;
+        break;
       }
     }
     sismosPositions.push_back(row);
     sismosNodeIdx.push_back(node);
 
-    if (node == -1){
-        std::cerr << "Node " << row[0] << ',' << row[1] << ',' << row[2] << " ignored as it doesn't correspond to a node (interpolation is not implemented)\n";
+    if (node == -1)
+    {
+      std::cerr << "Node " << row[0] << ',' << row[1] << ',' << row[2]
+                << " ignored as it doesn't correspond to a node (interpolation "
+                   "is not implemented)\n";
     }
   }
 }
 
 // saves the sismos data in a csv file with "," as separator
 // columns: x,y,z,pressure
-void SEMproxy::save_sismos(const int &indexTimeStep)
+void SEMproxy::save_sismos(const int& indexTimeStep)
 {
   std::ostringstream output_filename;
-  output_filename << sismos_output_folder_ << "/sismos_" << std::setw(6) << std::setfill('0') << indexTimeStep << ".csv";
+  output_filename << sismos_output_folder_ << "/sismos_" << std::setw(6)
+                  << std::setfill('0') << indexTimeStep << ".csv";
   std::ofstream output(output_filename.str());
   if (!output)
     throw std::runtime_error("Unable to open sismos save file: " +
@@ -418,17 +498,18 @@ void SEMproxy::save_sismos(const int &indexTimeStep)
   output << "node_id,x,y,z,pressure" << std::endl;
   for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++)
   {
-      // If the nodeidx doesn't correspond to any nodeIdx, ignore it
-      int nodeIdx = sismosNodeIdx[posIdx];
-      if (nodeIdx == -1){
-          continue;
-      }
+    // If the nodeidx doesn't correspond to any nodeIdx, ignore it
+    int nodeIdx = sismosNodeIdx[posIdx];
+    if (nodeIdx == -1)
+    {
+      continue;
+    }
 
-      const auto& sismoPos = sismosPositions[posIdx];
+    const auto& sismoPos = sismosPositions[posIdx];
 
-      auto pressure = pnGlobal(nodeIdx, i1);
-      output << nodeIdx << ',' << sismoPos[0] << ',' << sismoPos[1] << ','
-          << sismoPos[2] << ',' << pressure << std::endl;
+    auto pressure = pnGlobal(nodeIdx, i1);
+    output << nodeIdx << ',' << sismoPos[0] << ',' << sismoPos[1] << ','
+           << sismoPos[2] << ',' << pressure << std::endl;
   }
 }
 

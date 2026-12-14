@@ -17,6 +17,7 @@
 #include <memory>
 #include <string>
 #include <variant>
+#include "ppm.h"
 
 
 #include "sem_proxy_options.h"
@@ -64,6 +65,7 @@ class SEMproxy
    * @post Optional printout performance resutls
    */
   void run();
+  float getPressureAtPoint(float x, float y, float z) const;
 
   /**
    * @brief Computes optimal time step using CFL stability condition for seismic
@@ -108,12 +110,15 @@ class SEMproxy
   interval_option sismos_opt;
   std::string sismos_positions_path_;
   std::string sismos_output_folder_;
+  std::string snapshot_image_output_folder_;
+  PpmRenderConfig ppm_render_config_;
 
   // min, max, mean
   interval_option min_opt;
   interval_option max_opt;
   interval_option mean_opt;
   interval_option variance_opt;
+  interval_option snapshot_image_opt;
 
   bool parallel_;
 
@@ -129,6 +134,11 @@ class SEMproxy
   const float f0 = 5.;
   const int sourceOrder = 2;
   int myElementSource = 0;
+
+
+  float max = 0;
+  float min = 0;
+  float mean = 0;
 
   std::shared_ptr<model::ModelApi<float, int>> m_mesh;
   std::unique_ptr<SEMSolverBase> m_solver;
