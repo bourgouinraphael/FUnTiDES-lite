@@ -29,7 +29,10 @@ class SemProxyOptions
 
   bool saveSnapshot = false;
   int snapshotInterval = 1;
-  std::string snapshotFolder = ".";
+  std::string snapshotPath = "./snapshot";
+  bool snapshotSaveBinary = false;
+  int snapshotQuantisationLevel = 0;
+  bool snapshotRLE = false;
   
   bool saveSismos = false;
   int sismosInterval = 1;
@@ -86,7 +89,10 @@ class SemProxyOptions
         
         ("save-snapshot", "Enable snapshots (for each frame by default)", cxxopts::value<bool>(o.saveSnapshot))
         ("snapshot-interval", "Specify the snapshots frames interval", cxxopts::value<int>(o.snapshotInterval))
-        ("snapshot-folder", "Folder for snapshot CSV files", cxxopts::value<std::string>(o.snapshotFolder))
+        ("snapshot-path", "Folder for snapshot file", cxxopts::value<std::string>(o.snapshotPath))
+        ("snapshot-save-binary", "Wether to save the snapshot data in binary or not", cxxopts::value<bool>(o.snapshotSaveBinary))
+        ("snapshot-quantisation-level", "The level of quantisation of the stored data (either 0, 8, or 16)", cxxopts::value<int>(o.snapshotQuantisationLevel))
+        ("snapshot-rle", "Activate RLE compression on snapshots", cxxopts::value<bool>(o.snapshotRLE))
         
         ("save-sismos", "Enable sismos (for each frame by default)", cxxopts::value<bool>(o.saveSismos))
         ("sismos-save-interval", "Specify the sismos save frames interval", cxxopts::value<int>(o.sismosInterval))

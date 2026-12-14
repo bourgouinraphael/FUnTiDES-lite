@@ -82,6 +82,10 @@ class SEMSolverBase : public SolverBase
   virtual void saveSnapshot(const int &indexTimeStep,
                             int &i1,
                             const ARRAY_REAL_VIEW &field,
+                            bool saveBinary,
+                            int quantisationLevel,
+                            bool rle,
+                            const bool parallelMinMax,
                             std::ofstream &file) = 0;
 
   virtual float computeMin(int &i1,
