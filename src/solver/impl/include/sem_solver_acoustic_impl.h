@@ -387,7 +387,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
 
             auto pressure = fieldGlobal(nodeIdx, i1);
 
-            file << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ',' 
+            file << indexTimeStep << ',' << nodeIdx << ',' << sismoPos[0] << ','
                 << sismoPos[1] << ',' << sismoPos[2] << ',' << pressure << std::endl;
         }
     } else {
@@ -426,7 +426,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                 file.write(reinterpret_cast<const char*>(&sismoPos[2]), sizeof(sismoPos[2]));
             }
         }
-        
+
         if (rle){
             // Each record is of the shape <sismoIdx><indexTimeStep><count><pressure>
             for (int posIdx = 0; posIdx < sismosPositions.size(); posIdx++){
@@ -436,7 +436,9 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                 const auto &sismoPos = sismosPositions[posIdx];
                 const auto pressure = fieldGlobal(nodeIdx, i1);
 
-                auto& [current_count, current_pressure] = rleData.at(posIdx);
+                auto& entry = rleData.at(posIdx);
+                auto& current_count    = std::get<0>(entry);
+                auto& current_pressure = std::get<1>(entry);
 
                 auto flush = [&](int timeStep){
                     file.write(reinterpret_cast<const char*>(&posIdx), sizeof(posIdx));
@@ -555,7 +557,7 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
   if (parallel) {
     histo.add_parallel(m_mesh.getNumberOfNodes(), i1, fieldGlobal);
   }
-  
+
   else {
     histo.add_seq(m_mesh.getNumberOfNodes(), i1, fieldGlobal);
   }

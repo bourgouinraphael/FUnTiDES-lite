@@ -17,6 +17,7 @@
 #include <memory>
 #include <string>
 #include <variant>
+#include "ppm.h"
 
 
 #include "sem_proxy_options.h"
@@ -65,6 +66,7 @@ class SEMproxy
    * @post Optional printout performance resutls
    */
   void run();
+  float getPressureAtPoint(float x, float y, float z) const;
 
   /**
    * @brief Computes optimal time step using CFL stability condition for seismic
@@ -107,10 +109,12 @@ class SEMproxy
   bool snapshot_save_binary_;
   int snapshot_quantisation_level_;
   bool snapshot_rle_;
-  
+
   // sismo
   interval_option sismos_opt;
   std::string sismos_positions_path_;
+  std::string snapshot_image_output_folder_;
+  PpmRenderConfig ppm_render_config_;
   std::string sismos_output_file_;
   std::ofstream sismos_file_;
   int sismos_time_interval_;
@@ -130,6 +134,7 @@ class SEMproxy
   interval_option max_opt;
   interval_option mean_opt;
   interval_option variance_opt;
+  interval_option snapshot_image_opt;
 
   bool parallel_;
 
@@ -145,6 +150,11 @@ class SEMproxy
   const float f0 = 5.;
   const int sourceOrder = 2;
   int myElementSource = 0;
+
+
+  float max = 0;
+  float min = 0;
+  float mean = 0;
 
   std::shared_ptr<model::ModelApi<float, int>> m_mesh;
   std::unique_ptr<SEMSolverBase> m_solver;
@@ -174,9 +184,6 @@ class SEMproxy
 
   // initialize the necessary structures and variables for histogram
   void init_histogram();
-
-  // save the sismos data in a csv file
-  void save_sismos(const int &indexTimeStep);
 
   // private methods to pars argv options
   int getPhysic(string physicArg);

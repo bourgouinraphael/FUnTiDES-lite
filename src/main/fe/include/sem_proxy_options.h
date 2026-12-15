@@ -29,11 +29,15 @@ class SemProxyOptions
 
   bool saveSnapshot = false;
   int snapshotInterval = 1;
+  std::string snapshotFolder = ".";
+
+  std::string snapshotImageOutputFolder = ".";
+
   std::string snapshotPath = "./snapshot";
   bool snapshotSaveBinary = false;
   int snapshotQuantisationLevel = 0;
   bool snapshotRLE = false;
-  
+
   bool saveSismos = false;
   int sismosInterval = 1;
   std::string sismosOutputFile = "./sismos.csv";
@@ -41,13 +45,13 @@ class SemProxyOptions
   bool sismosSaveBinary = false;
   bool sismosRLE = false;
   float sismosRLEMinDistance = 0;
-  
+
   bool saveHistogram = false;
   double histogramMin = -10;
   double histogramMax = 10;
   double histogramInterval = 0.2;
   std::string histogramFile = "histogram.csv";
-  
+
   bool saveMin = false;
   int minInterval = 1;
   bool saveMax = false;
@@ -56,6 +60,17 @@ class SemProxyOptions
   int meanInterval = 1;
   bool saveVariance = false;
   int varianceInterval = 1;
+
+  bool saveSnapshotImage = false;
+  int snapshotImageInterval = 1;
+  std::string ppmPlane = "xy";
+  float ppmPosition = -1.f;
+  int ppmWidth = 0;
+  int ppmHeight = 0;
+  std::string ppmPalette = "coolwarm";
+  std::string ppmNormalization = "local";
+  float ppmVmax = 1.f;
+  bool ppmBinary = false;
 
   bool parallel = false;
 
@@ -66,6 +81,24 @@ class SemProxyOptions
       throw std::runtime_error("ex/ey/ez must be > 0");
     if (lx <= 0 || ly <= 0 || lz <= 0)
       throw std::runtime_error("lx/ly/lz must be > 0");
+    if (snapshotImageInterval <= 0)
+      throw std::runtime_error("snapshot-image-interval must be > 0");
+    if (ppmPlane != "xy" && ppmPlane != "xz" && ppmPlane != "yz")
+      throw std::runtime_error("ppm-plane must be xy, xz, or yz");
+    if (!std::isfinite(ppmPosition) || ppmPosition < -1.f)
+      throw std::runtime_error("ppm-position must be -1 (mid-plane) or >= 0");
+    if (ppmWidth < 0 || ppmHeight < 0)
+      throw std::runtime_error("ppm-width and ppm-height must be >= 0");
+    if (ppmPalette != "jet" && ppmPalette != "viridis" &&
+        ppmPalette != "coolwarm")
+      throw std::runtime_error("ppm-palette must be jet, viridis, or coolwarm");
+    if (ppmNormalization != "local" && ppmNormalization != "running" &&
+        ppmNormalization != "fixed")
+      throw std::runtime_error(
+          "ppm-normalization must be local, running, or fixed");
+    if (ppmNormalization == "fixed" &&
+        (!std::isfinite(ppmVmax) || ppmVmax <= 0.f))
+      throw std::runtime_error("ppm-vmax must be > 0 in fixed mode");
   }
 
   // clang-format off
@@ -91,14 +124,14 @@ class SemProxyOptions
         ("taper-delta", "Taper delta for sponge boundaries value", cxxopts::value<float>(o.taper_delta))
         ("is-model-on-nodes", "Boolean to tell if the model is charged on nodes (true) or on element (false)", cxxopts::value<bool>(o.isModelOnNodes))
         ("is-elastic", "Elastic simulation", cxxopts::value<bool>(o.isElastic))
-        
+
         ("save-snapshot", "Enable snapshots (for each frame by default)", cxxopts::value<bool>(o.saveSnapshot))
         ("snapshot-interval", "Specify the snapshots frames interval", cxxopts::value<int>(o.snapshotInterval))
         ("snapshot-path", "Folder for snapshot file", cxxopts::value<std::string>(o.snapshotPath))
         ("snapshot-save-binary", "Wether to save the snapshot data in binary or not", cxxopts::value<bool>(o.snapshotSaveBinary))
         ("snapshot-quantisation-level", "The level of quantisation of the stored data (either 0, 8, or 16)", cxxopts::value<int>(o.snapshotQuantisationLevel))
         ("snapshot-rle", "Activate RLE compression on snapshots", cxxopts::value<bool>(o.snapshotRLE))
-        
+
         ("save-sismos", "Enable sismos (for each frame by default)", cxxopts::value<bool>(o.saveSismos))
         ("sismos-save-interval", "Specify the sismos save frames interval", cxxopts::value<int>(o.sismosInterval))
         ("sismos-save-file", "Specify the file in which the sismos positions will be saved", cxxopts::value<std::string>(o.sismosOutputFile))
@@ -121,6 +154,18 @@ class SemProxyOptions
         ("mean-interval", "Specify the mean computation frames interval", cxxopts::value<int>(o.meanInterval))
         ("save-variance", "Enable variance computation (for each frame by default)", cxxopts::value<bool>(o.saveVariance))
         ("variance-interval", "Specify the variance save frames interval", cxxopts::value<int>(o.varianceInterval))
+        ("snapshot-image-interval", "Specify the snapshot's image save frames interval", cxxopts::value<int>(o.snapshotImageInterval))
+        ("save-snapshot-image", "Enable snapshot image computation (for each frame by default)", cxxopts::value<bool>(o.saveSnapshotImage))
+        ("snapshot-image-folder", "Folder for snapshot images", cxxopts::value<std::string>(o.snapshotImageOutputFolder))
+        ("ppm-plane", "PPM slice plane: xy, xz, or yz", cxxopts::value<std::string>(o.ppmPlane))
+        ("ppm-position", "PPM slice coordinate in meters (-1 selects the middle)", cxxopts::value<float>(o.ppmPosition))
+        ("ppm-width", "PPM image width (0 uses the mesh node count)", cxxopts::value<int>(o.ppmWidth))
+        ("ppm-height", "PPM image height (0 uses the mesh node count)", cxxopts::value<int>(o.ppmHeight))
+        ("ppm-palette", "PPM color palette: jet, viridis, or coolwarm", cxxopts::value<std::string>(o.ppmPalette))
+        ("ppm-norm", "PPM normalization: local, running, or fixed", cxxopts::value<std::string>(o.ppmNormalization))
+        ("ppm-vmax", "Positive pressure bound for fixed PPM normalization", cxxopts::value<float>(o.ppmVmax))
+        ("ppm-binary", "Write binary P6 PPM instead of text P3", cxxopts::value<bool>(o.ppmBinary))
+
 
         ("parallel", "Use Kokkos for parallel reductions for operations such as min, max, etc.", cxxopts::value<bool>(o.parallel));
   }
