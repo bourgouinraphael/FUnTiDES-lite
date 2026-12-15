@@ -90,7 +90,7 @@ class SEMproxy
 
   void saveSnapshot(int timestep);
 
- //private:
+ private:
   int i1 = 0;
   int i2 = 1;
 
