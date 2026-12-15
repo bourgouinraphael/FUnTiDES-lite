@@ -119,6 +119,7 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   mean_opt = {opt.saveMean, opt.meanInterval};
   variance_opt = {opt.saveVariance, opt.varianceInterval};
   snapshot_image_opt = {opt.saveSnapshotImage, opt.snapshotImageInterval};
+
   parallel_ = opt.parallel;
 
   const SolverFactory::methodType methodType = getMethod(opt.method);
@@ -235,9 +236,19 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
     std::cout << "Sismos are generated each " << sismos_opt.interval << " frame(s)" << std::endl;
     std::cout << "Sismos are saved in \"" << sismos_output_file_ << "\"" << std::endl;
   }
+
   if (is_histogram_) {
-    std::cout << "Histogram is saved" << std::endl;
     init_histogram();
+    std::cout << "Histogram is enabled: " + histogram_file_ << std::endl;
+  } else {
+    std::cout << "Histogram is disabled" << std::endl;
+  }
+
+  if (!opt.controlPath.empty()) {
+    control_path_ = opt.controlPath;
+    std::cout << "Control file is enabled: " + control_path_ << std::endl;
+  } else {
+    std::cout << "Control file is disabled" << std::endl;
   }
 }
 
@@ -276,9 +287,10 @@ void SEMproxy::run()
       }
   }
   ///////////////////////////////////////////////////////////////////////////////
-  for (int indexTimeSample = 0; indexTimeSample < num_sample_;
-       indexTimeSample++)
+  for (int indexTimeSample = 0; indexTimeSample < num_sample_; indexTimeSample++)
   {
+    control_update(indexTimeSample);
+
     startComputeTime = system_clock::now();
     m_solver->computeOneStep(dt_, indexTimeSample, solverData);
     totalComputeTime += system_clock::now() - startComputeTime;
@@ -367,6 +379,7 @@ void SEMproxy::run()
         variance_computation_time += (t1 - t0);
       }
     }
+
     if (snapshot_image_opt.test(indexTimeSample))
     {
       savePpmImage(snapshot_image_output_folder_, indexTimeSample, pnGlobal, i1,
@@ -376,13 +389,13 @@ void SEMproxy::run()
                    });
     }
 
-    if(is_histogram_){
+    if(is_histogram_)
+    {
         auto t0 = std::chrono::steady_clock::now();
         m_solver->updateHistogram(i1, pnGlobal, histo, parallel_);
         auto t1 = std::chrono::steady_clock::now();
         hist_computation_time += (t1 - t0);
     }
-
 
     swap(i1, i2);
 
@@ -568,6 +581,77 @@ void SEMproxy::init_histogram()
       histo.partial = Kokkos::View<int**>("PartialHistogram", histo.blocsNumber, histo.len);
       Kokkos::deep_copy(histo.partial, 0);
     }
+}
+
+void SEMproxy::control_update(const int indexTimeSample)
+{
+  if (control_path_.empty()) {
+    return;
+  }
+
+  std::error_code error_code;
+  std::filesystem::file_time_type current_mod_time = std::filesystem::last_write_time(control_path_, error_code);
+
+  if (error_code) {
+      throw std::runtime_error("Unable to open control file: " + control_path_);
+  }
+
+  if (control_last_mod_time_.has_value() && (current_mod_time == control_last_mod_time_.value())) {
+      return;
+  }
+
+  std::ifstream control_file(control_path_);
+
+  if (!control_file) {
+      throw std::runtime_error("Unable to open control file: " + control_path_);
+  }
+
+  std::string control_line;
+
+  std::cout << "" << std::endl;
+  std::cout << "-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-" << std::endl;
+  std::cout << "Updating program parameters from control file..." << std::endl;
+
+  while (std::getline(control_file, control_line)) {
+
+    if (control_line.empty() || control_line[0] == '#') {
+        continue;
+    }
+
+    std::istringstream iss(control_line);
+    std::string key;
+    std::string value;
+
+    if (std::getline(iss, key, '=') && std::getline(iss, value)) {
+
+      if (key == "stop" && (value == "yes" || value == "y" || value == "true" || value == "t"))
+        num_sample_ = indexTimeSample;
+
+      else if (key == "snapshots-interval")
+        snapshots_opt.interval = std::stoi(value);
+      else if (key == "sismos-interval")
+        sismos_opt.interval = std::stoi(value);
+
+      else if (key == "min-interval")
+        min_opt.interval = std::stoi(value);
+      else if (key == "max-interval")
+        max_opt.interval = std::stoi(value);
+      else if (key == "mean-interval")
+        mean_opt.interval = std::stoi(value);
+      else if (key == "variance-interval")
+        variance_opt.interval = std::stoi(value);
+
+      else if (key == "snapshot-image-interval")
+        snapshot_image_opt.interval = std::stoi(value);
+    }
+  }
+
+  control_file.close();
+  control_last_mod_time_ = current_mod_time;
+
+  std::cout << "Program parameters successfully updated" << std::endl;
+  std::cout << "-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-" << std::endl;
+  std::cout << "" << std::endl;
 }
 
 // Initialize sources

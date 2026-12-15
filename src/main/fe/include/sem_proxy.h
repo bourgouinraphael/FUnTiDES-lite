@@ -138,6 +138,9 @@ class SEMproxy
 
   bool parallel_;
 
+  std::string control_path_;
+  std::optional<std::filesystem::file_time_type> control_last_mod_time_;
+
   // physics
   bool isElastic_;
 
@@ -184,6 +187,9 @@ class SEMproxy
 
   // initialize the necessary structures and variables for histogram
   void init_histogram();
+
+  // update program parameters based on control file
+  void control_update(const int indexTimeSample);
 
   // private methods to pars argv options
   int getPhysic(string physicArg);

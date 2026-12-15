@@ -74,6 +74,8 @@ class SemProxyOptions
 
   bool parallel = false;
 
+  std::string controlPath = "";
+
   void validate() const
   {
     if (order < 1) throw std::runtime_error("order must be >= 1");
@@ -154,9 +156,11 @@ class SemProxyOptions
         ("mean-interval", "Specify the mean computation frames interval", cxxopts::value<int>(o.meanInterval))
         ("save-variance", "Enable variance computation (for each frame by default)", cxxopts::value<bool>(o.saveVariance))
         ("variance-interval", "Specify the variance save frames interval", cxxopts::value<int>(o.varianceInterval))
+        
         ("snapshot-image-interval", "Specify the snapshot's image save frames interval", cxxopts::value<int>(o.snapshotImageInterval))
         ("save-snapshot-image", "Enable snapshot image computation (for each frame by default)", cxxopts::value<bool>(o.saveSnapshotImage))
         ("snapshot-image-folder", "Folder for snapshot images", cxxopts::value<std::string>(o.snapshotImageOutputFolder))
+        
         ("ppm-plane", "PPM slice plane: xy, xz, or yz", cxxopts::value<std::string>(o.ppmPlane))
         ("ppm-position", "PPM slice coordinate in meters (-1 selects the middle)", cxxopts::value<float>(o.ppmPosition))
         ("ppm-width", "PPM image width (0 uses the mesh node count)", cxxopts::value<int>(o.ppmWidth))
@@ -166,8 +170,9 @@ class SemProxyOptions
         ("ppm-vmax", "Positive pressure bound for fixed PPM normalization", cxxopts::value<float>(o.ppmVmax))
         ("ppm-binary", "Write binary P6 PPM instead of text P3", cxxopts::value<bool>(o.ppmBinary))
 
+        ("parallel", "Use Kokkos for parallel reductions for operations such as min, max, etc.", cxxopts::value<bool>(o.parallel))
 
-        ("parallel", "Use Kokkos for parallel reductions for operations such as min, max, etc.", cxxopts::value<bool>(o.parallel));
+        ("control-path", "The optionnal control file path", cxxopts::value<std::string>(o.controlPath));
   }
   // clang-format on
 };

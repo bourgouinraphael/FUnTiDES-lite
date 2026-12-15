@@ -436,9 +436,10 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
                 const auto &sismoPos = sismosPositions[posIdx];
                 const auto pressure = fieldGlobal(nodeIdx, i1);
 
-                auto& entry = rleData.at(posIdx);
-                auto& current_count    = std::get<0>(entry);
-                auto& current_pressure = std::get<1>(entry);
+                // auto& [current_count, current_pressure] = rleData.at(posIdx);
+                auto& data = rleData.at(posIdx);
+                auto& current_count = std::get<0>(data);
+                auto& current_pressure = std::get<1>(data);
 
                 auto flush = [&](int timeStep){
                     file.write(reinterpret_cast<const char*>(&posIdx), sizeof(posIdx));
