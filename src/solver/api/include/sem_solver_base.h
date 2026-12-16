@@ -79,12 +79,13 @@ class SEMSolverBase : public SolverBase
                                     const ARRAY_REAL_VIEW &field,
                                     const char *fieldName) = 0;
 
-  virtual void saveSnapshot(const int &indexTimeStep,
+  virtual bool saveSnapshot(const int &indexTimeStep,
                             int &i1,
                             const ARRAY_REAL_VIEW &field,
                             bool saveBinary,
                             int quantisationLevel,
                             bool rle,
+                            float rle_threshold,
                             const bool parallelMinMax,
                             std::ofstream &file) = 0;
 

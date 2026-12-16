@@ -64,6 +64,7 @@ SEMproxy::SEMproxy(const SemProxyOptions& opt)
   snapshot_save_binary_ = opt.snapshotSaveBinary;
   snapshot_quantisation_level_ = opt.snapshotQuantisationLevel;
   snapshot_rle_ = opt.snapshotRLE;
+  snapshot_rle_threshold_ = opt.snapshotRLEThreshold;
 
   sismos_opt = {opt.saveSismos, opt.sismosInterval};
   sismos_positions_path_ = opt.sismosPosPath;
@@ -326,7 +327,7 @@ void SEMproxy::run()
 
     if (snapshots_opt.test(indexTimeSample)){
         auto t0 = std::chrono::steady_clock::now();
-        m_solver->saveSnapshot(indexTimeSample, i1, pnGlobal, snapshot_save_binary_, snapshot_quantisation_level_, snapshot_rle_, parallel_, snap_file_);
+        snapshot_rle_ = m_solver->saveSnapshot(indexTimeSample, i1, pnGlobal, snapshot_save_binary_, snapshot_quantisation_level_, snapshot_rle_, snapshot_rle_threshold_, parallel_, snap_file_);
         auto t1 = std::chrono::steady_clock::now();
         snapshot_save_time += (t1 - t0);
     }

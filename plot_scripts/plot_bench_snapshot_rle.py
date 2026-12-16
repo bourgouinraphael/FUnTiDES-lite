@@ -24,12 +24,13 @@ if not os.path.exists("./plots"):
 
 df = pd.read_csv(args.input_file)
 
+iterations = df["iteration_num"].unique()
+plt.plot(iterations, [1]*len(iterations), color="black", linestyle="dashed")
+
 for var in df["variant"].unique():
     data = df[df["variant"] == var]
 
-    plt.plot(data["iteration_num"], data["bytes_written"]/data["bytes_written_without_rle"], label=var)
-
-plt.plot(data["iteration_num"], [1]*len(data["iteration_num"]), color="black", linestyle="dashed")
+    plt.plot(iterations, np.append((data["bytes_written"]/data["bytes_written_without_rle"]), np.full((len(iterations) - len(data["iteration_num"]),), 1)), label=var)
 
 plt.legend()
 plt.xlabel("Iteration")

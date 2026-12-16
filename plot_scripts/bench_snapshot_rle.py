@@ -56,9 +56,12 @@ def measure_snapshot_time(interval, additionnal_args, name):
     return result
 
 configurations = {
-        "binary": "",
-        "quantized_16": "--snapshot-quantisation-level 16",
-        "quantized_8": "--snapshot-quantisation-level 8",
+        "binary": "--snapshot-rle-threshold 10",
+        "quantized_16": "--snapshot-rle-threshold 10 --snapshot-quantisation-level 16",
+        "quantized_8": "--snapshot-rle-threshold 10 --snapshot-quantisation-level 8",
+        "binary_adaptative": "",
+        "quantized_16_adaptative": "--snapshot-quantisation-level 16",
+        "quantized_8_adaptative": "--snapshot-quantisation-level 8",
         }
 
 with open(args.output_file, "w") as f:

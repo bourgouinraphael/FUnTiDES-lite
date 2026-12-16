@@ -248,16 +248,19 @@ RleStats writeRle(std::ostream &file, int numberOfNodes, Getter &&getValue) {
 
 template <int ORDER, typename INTEGRAL_TYPE, typename MESH_TYPE,
           bool IS_MODEL_ON_NODES>
-void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
+bool SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
     saveSnapshot(const int &indexTimeStep,
                  int &i1,
                  const ARRAY_REAL_VIEW &fieldGlobal,
                  bool saveBinary,
                  int quantisationLevel,
                  bool rle,
+                 float rle_threshold,
                  const bool parallelMinMax,
                  std::ofstream &file)
 {
+
+    bool current_rle_status = rle;
     if (!saveBinary){
         if (indexTimeStep == 0){
             file << "iteration,node_id,x,y,z,pressure\n";
@@ -290,12 +293,10 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
             if (quantisationLevel != 0){
                 pressure_data_size = quantisationLevel / 8;
             }
-            char rle_enabled = rle;
 
             file.write(reinterpret_cast<const char*>(&coord_data_size), sizeof(coord_data_size));
             file.write(reinterpret_cast<const char*>(&pressure_data_size), sizeof(pressure_data_size));
             file.write(reinterpret_cast<const char *>(&quantisationLevelChar), sizeof(quantisationLevelChar));
-            file.write(reinterpret_cast<const char *>(&rle_enabled), sizeof(rle_enabled));
             file.write(reinterpret_cast<const char *>(&numberOfNodes), sizeof(numberOfNodes));
 
 
@@ -310,13 +311,15 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
             }
         }
 
+        char rle_enabled = rle;
+        file.write(reinterpret_cast<const char *>(&rle_enabled), sizeof(rle_enabled));
         file.write(reinterpret_cast<const char *>(&pressure_min), sizeof(pressure_min));
         file.write(reinterpret_cast<const char *>(&pressure_max), sizeof(pressure_max));
         file.write(reinterpret_cast<const char *>(&indexTimeStep), sizeof(indexTimeStep));
         if (rle){
             RleStats stats;
 
-            // Each iteration has the form <pressure_min><pressure_max><indexTimeStep><pressureValue1><pressureCount1><pressureValue2><pressureCount2>...
+            // Each iteration has the form <rle_enabled><pressure_min><pressure_max><indexTimeStep><pressureValue1><pressureCount1><pressureValue2><pressureCount2>...
             switch (quantisationLevel) {
                 case 0:
                     stats = writeRle<float>(file, numberOfNodes, [&](int node) {
@@ -338,8 +341,12 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
             std::cout << "Bytes written: " << stats.bytes_written << std::endl;
             std::cout << "Bytes written without rle: " << stats.bytes_without_rle<< std::endl;
             std::cout << "RLE Compression ratio: " << (float)stats.bytes_written/ stats.bytes_without_rle << std::endl;
+            if ((float)stats.bytes_written/ stats.bytes_without_rle > rle_threshold){
+                current_rle_status = false;
+                std::cout << "RLE compression disabled because compression factor is above " << rle_threshold << std::endl;
+            }
         } else {
-            // Each iteration has the form <pressure_min><pressure_max><indexTimeStep><pressureNode1><pressureNode2>...
+            // Each iteration has the form <rle_disabled><pressure_min><pressure_max><indexTimeStep><pressureNode1><pressureNode2>...
             for (int node = 0; node < numberOfNodes; ++node) {
                 const auto pressure = fieldGlobal(node, i1);
                 if (quantisationLevel == 0){
@@ -357,6 +364,8 @@ void SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
 
     if (!file)
         throw std::runtime_error("Error writing snapshot file");
+
+    return current_rle_status;
 }
 
 // saves the sismos data in a csv file with "," as separator
