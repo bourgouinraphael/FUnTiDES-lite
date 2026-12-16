@@ -340,10 +340,10 @@ bool SEMsolverAcoustic<ORDER, INTEGRAL_TYPE, MESH_TYPE, IS_MODEL_ON_NODES>::
 
             std::cout << "Bytes written: " << stats.bytes_written << std::endl;
             std::cout << "Bytes written without rle: " << stats.bytes_without_rle<< std::endl;
-            std::cout << "RLE Compression ratio: " << (float)stats.bytes_written/ stats.bytes_without_rle << std::endl;
-            if ((float)stats.bytes_written/ stats.bytes_without_rle > rle_threshold){
+            std::cout << "RLE Compression ratio: " << (float)stats.bytes_without_rle/ stats.bytes_written << std::endl;
+            if ((float)stats.bytes_without_rle/ stats.bytes_written < rle_threshold){
                 current_rle_status = false;
-                std::cout << "RLE compression disabled because compression factor is above " << rle_threshold << std::endl;
+                std::cout << "RLE compression disabled because compression factor is below " << rle_threshold << std::endl;
             }
         } else {
             // Each iteration has the form <rle_disabled><pressure_min><pressure_max><indexTimeStep><pressureNode1><pressureNode2>...
