@@ -109,6 +109,7 @@ class SEMproxy
   bool snapshot_save_binary_;
   int snapshot_quantisation_level_;
   bool snapshot_rle_;
+  float snapshot_rle_threshold_;
 
   // sismo
   interval_option sismos_opt;

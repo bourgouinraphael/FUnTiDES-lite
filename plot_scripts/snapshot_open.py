@@ -23,10 +23,9 @@ def snapshot_to_dataframe(file, is_binary):
     coordinate_data_size = int(mm[0])
     pressure_data_size = int(mm[1])
     quantisation_level = int(mm[2])
-    rle_enabled = int(mm[3])
-    number_of_nodes = struct.unpack("<i", mm[4:8])[0]
+    number_of_nodes = struct.unpack("<i", mm[3:7])[0]
 
-    offset = 8
+    offset = 7
 
     # dt_coords = np.dtype([("x", np.float32), ("y", np.float32), ("z", np.float32)])
     # data = np.fromfile(file, dtype=dt_coords, offset=offset, count=number_of_nodes)
@@ -36,21 +35,26 @@ def snapshot_to_dataframe(file, is_binary):
 
     offset_pressures = number_of_nodes*4*3 + offset
 
+    rle_enabled = bool(mm[offset_pressures:offset_pressures+1])
+
+    current_offset = offset_pressures
     if rle_enabled:
         pressure_letter = pressure_data_types_struct[quantisation_level]
         # rle_pressure_dtype = (pressure_dtype, np.int32)
         # dt_pressure_info = np.dtype([("pressure_min", np.float32), ("pressure_max", np.float32), ("iteration", np.int32)])
-        current_offset = offset_pressures
         pmin = []
         pmax = []
         iterations = []
         raw = []
         while current_offset < len(mm):
-            pmin.append(struct.unpack("<f", mm[current_offset:current_offset+4])[0])
-            pmax.append(struct.unpack("<f", mm[current_offset+4:current_offset+8])[0])
-            iterations.append(struct.unpack("<i", mm[current_offset+8:current_offset+12])[0])
+            rle_enabled = bool(mm[current_offset:current_offset+1])
+            if not rle_enabled:
+                break
+            pmin.append(struct.unpack("<f", mm[current_offset+1:current_offset+5])[0])
+            pmax.append(struct.unpack("<f", mm[current_offset+5:current_offset+9])[0])
+            iterations.append(struct.unpack("<i", mm[current_offset+9:current_offset+13])[0])
 
-            current_offset += 12
+            current_offset += 13
             current_num_nodes = 0
             raw.append([])
             while current_num_nodes < number_of_nodes:
@@ -63,16 +67,16 @@ def snapshot_to_dataframe(file, is_binary):
         pmax = np.array(pmax)[:, None]
         iterations = np.array(iterations)
         raw = np.array(raw)
-    else:
-        pressure_dtype = pressure_data_types[quantisation_level]
 
-        dt_pressure = np.dtype([("pressure_min", np.float32), ("pressure_max", np.float32), ("iteration", np.int32), ("data", pressure_dtype, (number_of_nodes,))])
-        data = np.fromfile(file, dtype=dt_pressure, offset=offset + number_of_nodes*4*3)
+    pressure_dtype = pressure_data_types[quantisation_level]
 
-        raw = data["data"]
-        pmin = data["pressure_min"][:, None]
-        pmax = data["pressure_max"][:, None]
-        iterations = data["iteration"]
+    dt_pressure = np.dtype([("rle_enabled", np.int8), ("pressure_min", np.float32), ("pressure_max", np.float32), ("iteration", np.int32), ("data", pressure_dtype, (number_of_nodes,))])
+    data = np.fromfile(file, dtype=dt_pressure, offset=current_offset)
+
+    raw = np.append(raw, data["data"], axis=0)
+    pmin = np.append(pmin, data["pressure_min"][:, None], axis=0)
+    pmax = np.append(pmax, data["pressure_max"][:, None], axis=0)
+    iterations = np.append(iterations, data["iteration"])
 
     n_iter = len(iterations)
 
@@ -92,3 +96,6 @@ def snapshot_to_dataframe(file, is_binary):
     })
 
     return df
+
+if __name__ == "__main__":
+    print(snapshot_to_dataframe("snapshot", True))

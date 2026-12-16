@@ -137,11 +137,12 @@ class SEMsolverAcoustic : public SEMSolverBase
                             int &myElementSource, const ARRAY_REAL_VIEW &field,
                             const char *fieldName) override;
 
-  void saveSnapshot(const int &indexTimeStep, int &i1, 
+  bool saveSnapshot(const int &indexTimeStep, int &i1, 
                     const ARRAY_REAL_VIEW &fieldGlobal,
                     bool saveBinary,
                     int quantisationLevel,
                     bool rle,
+                    float rle_threshold,
                     const bool parallelMinMax,
                     std::ofstream &file);
 

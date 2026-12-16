@@ -37,6 +37,7 @@ class SemProxyOptions
   bool snapshotSaveBinary = false;
   int snapshotQuantisationLevel = 0;
   bool snapshotRLE = false;
+  float snapshotRLEThreshold = 1.05;
 
   bool saveSismos = false;
   int sismosInterval = 1;
@@ -133,6 +134,7 @@ class SemProxyOptions
         ("snapshot-save-binary", "Wether to save the snapshot data in binary or not", cxxopts::value<bool>(o.snapshotSaveBinary))
         ("snapshot-quantisation-level", "The level of quantisation of the stored data (either 0, 8, or 16)", cxxopts::value<int>(o.snapshotQuantisationLevel))
         ("snapshot-rle", "Activate RLE compression on snapshots", cxxopts::value<bool>(o.snapshotRLE))
+        ("snapshot-rle-threshold", "Automatically disable rle if after the compression ratio reaches this value (default 1.05)", cxxopts::value<float>(o.snapshotRLEThreshold))
 
         ("save-sismos", "Enable sismos (for each frame by default)", cxxopts::value<bool>(o.saveSismos))
         ("sismos-save-interval", "Specify the sismos save frames interval", cxxopts::value<int>(o.sismosInterval))
