@@ -278,6 +278,9 @@ void SEMproxy::run()
   float variance = 0;
   std::chrono::steady_clock::duration variance_computation_time{};
 
+  std::chrono::steady_clock::duration ppm_save_time{};
+
+
   std::vector<int> operationOrder = {0, 1, 2, 3};
   std::mt19937 rng(std::random_device{}());
 
@@ -383,11 +386,14 @@ void SEMproxy::run()
 
     if (snapshot_image_opt.test(indexTimeSample))
     {
-      savePpmImage(snapshot_image_output_folder_, indexTimeSample, pnGlobal, i1,
+        auto t0 = std::chrono::steady_clock::now();
+        savePpmImage(snapshot_image_output_folder_, indexTimeSample, pnGlobal, i1,
                    m_mesh->getOrder(), ppm_render_config_,
                    [this](float x, float y, float z) {
                      return getPressureAtPoint(x, y, z);
                    });
+        auto t1 = std::chrono::steady_clock::now();
+        ppm_save_time += (t1 - t0);
     }
 
     if(is_histogram_)
@@ -418,6 +424,11 @@ void SEMproxy::run()
       sismos_file_.close();
       std::cout << "------------------------------------------------\n" << std::endl;
       std::cout << "Sismos save time: " << std::chrono::duration_cast<std::chrono::milliseconds>(sismos_save_time).count() << "ms" << std::endl;
+  }
+
+  if(snapshot_image_opt.is_used) {
+ 	std::cout << "------------------------------------------------\n" << std::endl;
+  	std::cout << "PPM slice save time: " << std::chrono::duration_cast<std::chrono::milliseconds>(ppm_save_time).count() << "ms" << std::endl;
   }
 
   if (min_opt.is_used || max_opt.is_used || mean_opt.is_used ||
