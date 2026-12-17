@@ -99,7 +99,7 @@ with open(args.output_file, "w") as f:
         for name, config in configurations.items():
             if config[2] > interval:
                 print(f"{name} for interval {interval} was skipped")
-    
+                continue
 
             for iteration in range(args.iterations):
                 result = measure_snapshot_time(interval, config[0], name, config[1], df_ref)

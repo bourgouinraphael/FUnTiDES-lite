@@ -281,3 +281,4 @@ benchmark_comparison.png
 # Nix specifics
 .direnv
 !plot_scripts/*.py
+!bench_results/*
